@@ -292,7 +292,9 @@ headless browser, so its text uses real fonts and stays sharp at any size.
 Headless capture has no OS cursor, so kaviri draws one into the page as vector
 SVG, with a click ripple. It is part of the page, so the zoom transform carries
 it along and it cannot drift away from the click it belongs to. `--cursor none`
-turns it off.
+turns it off. `--cursor-style soft` swaps the macOS pointer for the look screen
+recording apps use: a rounded arrowhead that glides on a spring, leans a little
+into its motion and presses in on each click.
 
 A canvas-heavy page (a game, a chart, a generative comic) paints five to ten
 frames a second in headless Chromium, and no camera makes that smooth.

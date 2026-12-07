@@ -108,6 +108,7 @@ pub const OPEN_FLAGS: &[(&str, &str)] = &[
     ("frame_style", "--frame-style"),
     ("background", "--background"),
     ("cursor", "--cursor"),
+    ("cursor_style", "--cursor-style"),
     ("slowmo", "--slowmo"),
     ("audio", "--audio"),
 ];
@@ -118,6 +119,7 @@ pub const RECORD_FLAGS: &[(&str, &str)] = &[
     ("frame", "--frame"),
     ("frame_style", "--frame-style"),
     ("background", "--background"),
+    ("cursor_style", "--cursor-style"),
     ("slowmo", "--slowmo"),
     ("audio", "--audio"),
 ];
@@ -1214,6 +1216,7 @@ pub fn tools() -> Vec<Tool> {
             "frame_style": {"type": "string", "description": "browser, app or recording"},
             "background": {"type": "string", "description": "backdrop name, auto, none, or an image path"},
             "cursor": {"type": "string", "description": "auto, arrow, hand, text, touch or none"},
+            "cursor_style": {"type": "string", "description": "classic (default) or soft: a rounded pointer on a spring glide that presses in on a click"},
             "slowmo": {"type": "number", "description": "1 to 16; for canvas-heavy pages that film choppy"},
             "audio": {"type": "boolean", "description": "record what the page plays"},
             "tts": {"type": "string", "description": "piper (local, default), none (silent timing only), openai, elevenlabs, cloudflare, command (KAVIRI_TTS_COMMAND). A say op's voice can also name its engine: \"cloudflare:arcas\""},
@@ -1331,6 +1334,7 @@ pub fn tools() -> Vec<Tool> {
             "preset": {"type": "string", "description": "desktop, tiktok, square, landscape, readme, phone"},
             "frame": {"type": "string", "description": "device frame, as open"},
             "frame_style": {"type": "string"},
+            "cursor_style": {"type": "string", "description": "classic (default) or soft"},
             "background": {"type": "string"},
             "slowmo": {"type": "number"},
             "audio": {"type": "boolean"},

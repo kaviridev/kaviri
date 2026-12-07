@@ -103,6 +103,9 @@ OPTIONS:
                       (a phone frame's auto is touch: a tap dot, no pointer)
                       (default auto: whatever the OS would show)
   --cursor-scale <f>  pointer size against a 1x system cursor (default 1.75)
+  --cursor-style <s>  classic (macOS pointer, blue click ring, the default) or
+                      soft (rounded pointer on a spring glide that leans into
+                      its motion and presses in on a click)
   --chromium <path>   browser binary (default: autodetect / $KAVIRI_CHROMIUM)
   --spool-dir <path>  where captured frames are spooled (default: a private
                       directory under $TMPDIR)
@@ -408,6 +411,7 @@ fn parse_argv_from<I: Iterator<Item = String>>(mut argv: I) -> Result<Parsed, St
     let mut smooth = "auto".to_string();
     let mut cursor = "auto".to_string();
     let mut cursor_scale = DEFAULT_CURSOR_SCALE;
+    let mut cursor_style = "classic".to_string();
     let mut frame: Option<String> = None;
     let mut frame_style: Option<String> = None;
     let mut frame_theme = "auto".to_string();
@@ -546,6 +550,7 @@ fn parse_argv_from<I: Iterator<Item = String>>(mut argv: I) -> Result<Parsed, St
                 return Ok(Parsed::Help(format!("Backgrounds:\n{}", backdrop::help())));
             }
             "--cursor" => cursor = val("--cursor")?,
+            "--cursor-style" => cursor_style = val("--cursor-style")?,
             "--cursor-scale" => {
                 cursor_scale = ratio("--cursor-scale", &val("--cursor-scale")?, 0.2, 8.0)?
             }
@@ -632,7 +637,7 @@ fn parse_argv_from<I: Iterator<Item = String>>(mut argv: I) -> Result<Parsed, St
         apply_frame(&mut a, spec);
     }
     a.smooth = zoom::Smooth::parse(&smooth)?;
-    a.cursor = CursorCfg::parse(&cursor, cursor_scale)?;
+    a.cursor = CursorCfg::parse(&cursor, cursor_scale)?.with_style(&cursor_style)?;
     Ok(Parsed::Run(Box::new(a)))
 }
 

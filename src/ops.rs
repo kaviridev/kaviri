@@ -108,7 +108,21 @@ pub struct CursorCfg {
     /// Multiplier over a 1x system pointer.
     pub scale: f64,
     pub enabled: bool,
+    /// How it looks and moves: "classic" or "soft". See CURSOR_STYLES.
+    pub style: &'static str,
 }
+
+/// The looks the pointer comes in.
+pub const CURSOR_STYLES: &[(&str, &str)] = &[
+    (
+        "classic",
+        "the macOS pointer, eased between points, with a blue ring on a click (default)",
+    ),
+    (
+        "soft",
+        "a rounded pointer on a spring glide that leans into its motion and presses in on a click",
+    ),
+];
 
 /// Where the text is being entered, in CSS pixels, as [x, y, height].
 ///
@@ -167,6 +181,7 @@ impl Default for CursorCfg {
             shape: None,
             scale: DEFAULT_CURSOR_SCALE,
             enabled: true,
+            style: "classic",
         }
     }
 }
@@ -193,23 +208,46 @@ impl CursorCfg {
                 shape: None,
                 scale,
                 enabled: false,
+                style: "classic",
             }),
             "auto" => Ok(CursorCfg {
                 shape: None,
                 scale,
                 enabled: true,
+                style: "classic",
             }),
             n => match CURSOR_SHAPES.iter().find(|(s, _)| *s == n) {
                 Some((s, _)) => Ok(CursorCfg {
                     shape: Some(s),
                     scale,
                     enabled: true,
+                    style: "classic",
                 }),
                 None => Err(format!(
                     "unknown cursor: {n}\n\nCursors:\n{}",
                     cursor_help()
                 )),
             },
+        }
+    }
+}
+
+impl CursorCfg {
+    /// Set the look, by name from CURSOR_STYLES.
+    pub fn with_style(mut self, name: &str) -> Result<CursorCfg, String> {
+        match CURSOR_STYLES.iter().find(|(s, _)| *s == name) {
+            Some((s, _)) => {
+                self.style = s;
+                Ok(self)
+            }
+            None => Err(format!(
+                "unknown cursor style: {name}\n\nCursor styles:\n{}",
+                CURSOR_STYLES
+                    .iter()
+                    .map(|(n, d)| format!("  {n:<10} {d}"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            )),
         }
     }
 }
@@ -245,7 +283,16 @@ const CURSOR_JS: &str = r##"
 (() => {
   const S = __KAVIRI_SCALE__;
   const PIN = __KAVIRI_SHAPE__;
+  /* soft: the pointer screen-recording apps draw. A rounded arrowhead with no tail, moved by a
+     spring rather than a fixed-length CSS ease, so a long move and a short one both arrive the
+     way a hand does, with a lean in the direction of travel and a press on each click. */
+  const SOFT = __KAVIRI_STYLE__ === 'soft';
   const SHAPES = {
+    soft: {
+      w: 17, h: 21, vb: '-2.5 -2.5 17 21', ox: 2.5, oy: 2.5, fill: 1, hw: 3.6, bw: 0,
+      parts: '<path d="M0.6 0.9C0.6 0.4 1.1 0.1 1.5 0.4L11.4 9.6C11.8 10 11.5 10.7 11 10.7' +
+        'L5.6 10.9C5.3 10.9 5.1 11 4.9 11.2L1.6 15.3C1.2 15.8 0.6 15.5 0.6 15Z"/>'
+    },
     arrow: {
       w: 16, h: 24, vb: '-2 -2 16 24', ox: 2, oy: 2, fill: 1, hw: 3, bw: 0,
       parts: '<path d="M0 0L0 16.8L4.2 12.9L6.3 19.4L9.1 19.7L7 13.25L9.8 13.6Z"/>'
@@ -299,7 +346,7 @@ const CURSOR_JS: &str = r##"
        hot spot of any shape exactly on the point being clicked. */
     c.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;' +
       'z-index:2147483647;pointer-events:none;' +
-      'transition:transform .45s cubic-bezier(.22,.61,.36,1);' +
+      (SOFT ? 'transform-origin:0 0;' : 'transition:transform .45s cubic-bezier(.22,.61,.36,1);') +
       'transform:translate(-400px,-400px);will-change:transform;' +
       'filter:drop-shadow(0 ' + (1.2 * S) + 'px ' + (1.8 * S) + 'px rgba(0,0,0,.38))';
     (document.body || document.documentElement).appendChild(c);
@@ -308,6 +355,10 @@ const CURSOR_JS: &str = r##"
   const apply = (k) => {
     const c = ensure();
     k = pinned() || k || state.k || 'arrow';
+    /* One pointer for links and plain surfaces alike: the soft look is about a calm, steady
+       shape, and a hand popping in at every button works against it. The I-beam stays, since
+       it tells a viewer typing is about to start. */
+    if (SOFT && (k === 'arrow' || k === 'hand')) k = 'soft';
     if (!SHAPES[k]) k = 'arrow';
     if (k !== state.k) {
       state.k = k;
@@ -316,8 +367,13 @@ const CURSOR_JS: &str = r##"
         'drop-shadow(0 ' + (1.2 * S) + 'px ' + (1.8 * S) + 'px rgba(0,0,0,.38))';
     }
     const s = SHAPES[k];
-    c.style.transform =
-      'translate(' + (state.x - s.ox * S) + 'px,' + (state.y - s.oy * S) + 'px)';
+    if (SOFT && k !== 'touch') {
+      sp.tx = state.x; sp.ty = state.y;
+      kick();
+    } else {
+      c.style.transform =
+        'translate(' + (state.x - s.ox * S) + 'px,' + (state.y - s.oy * S) + 'px)';
+    }
     /* A finger is on the glass only around a touch: show the dot, then lift. */
     if (k === 'touch') {
       c.style.transition = 'opacity .18s ease-out';
@@ -325,15 +381,83 @@ const CURSOR_JS: &str = r##"
       clearTimeout(state.lift);
       state.lift = setTimeout(() => { c.style.opacity = '0'; }, 700);
     } else {
-      c.style.transition = 'transform .45s cubic-bezier(.22,.61,.36,1)';
+      c.style.transition = SOFT ? 'none' : 'transform .45s cubic-bezier(.22,.61,.36,1)';
       c.style.opacity = '1';
     }
+  };
+  /* The soft pointer's motion: a spring on position (slightly under-damped, so it settles
+     with the faintest overshoot), a lean that follows horizontal speed, and a stiffer spring on
+     scale for the click press. Runs on requestAnimationFrame only while something is moving,
+     and steps in 4 ms slices so a long frame under capture cannot make it unstable. It reads
+     the page clock, so --slowmo slows it with everything else. */
+  const sp = { x: null, y: null, vx: 0, vy: 0, tx: 0, ty: 0, r: 0, p: 1, pv: 0, pt: 1,
+               run: false, t: null };
+  const KP = 190, DP = 2 * Math.sqrt(KP) * 0.86, KS = 900, DS = 2 * Math.sqrt(KS) * 0.62;
+  const draw = () => {
+    const c = ensure(), s = SHAPES[state.k] || SHAPES.soft;
+    c.style.transform = 'translate(' + sp.x + 'px,' + sp.y + 'px) rotate(' + sp.r +
+      'deg) scale(' + sp.p + ') translate(' + (-s.ox * S) + 'px,' + (-s.oy * S) + 'px)';
+  };
+  const frame = (t) => {
+    let dt = sp.t === null ? 1 / 60 : Math.min(0.06, Math.max(0, (t - sp.t) / 1000));
+    sp.t = t;
+    while (dt > 0) {
+      const h = Math.min(dt, 0.004);
+      dt -= h;
+      sp.vx += (KP * (sp.tx - sp.x) - DP * sp.vx) * h;
+      sp.vy += (KP * (sp.ty - sp.y) - DP * sp.vy) * h;
+      sp.x += sp.vx * h;
+      sp.y += sp.vy * h;
+      const lean = Math.max(-11, Math.min(11, sp.vx * 0.011));
+      sp.r += (lean - sp.r) * Math.min(1, h * 16);
+      sp.pv += (KS * (sp.pt - sp.p) - DS * sp.pv) * h;
+      sp.p += sp.pv * h;
+    }
+    const still = Math.abs(sp.tx - sp.x) < 0.05 && Math.abs(sp.ty - sp.y) < 0.05 &&
+      Math.abs(sp.vx) + Math.abs(sp.vy) < 0.5 && Math.abs(sp.r) < 0.05 &&
+      sp.pt === 1 && Math.abs(sp.p - 1) < 0.002 && Math.abs(sp.pv) < 0.05;
+    if (still) {
+      sp.x = sp.tx; sp.y = sp.ty; sp.vx = sp.vy = sp.r = sp.pv = 0; sp.p = 1;
+      sp.run = false; sp.t = null;
+    }
+    draw();
+    if (sp.run) requestAnimationFrame(frame);
+  };
+  const kick = () => {
+    /* The first placement, or one coming back from off-screen, lands rather than flying in. */
+    if (sp.x === null || state.x < -100 || sp.x < -100) {
+      sp.x = sp.tx; sp.y = sp.ty; sp.vx = sp.vy = 0;
+      draw();
+      return;
+    }
+    if (!sp.run) { sp.run = true; requestAnimationFrame(frame); }
   };
   window.__kaviri = {
     move(x, y, k) { state.x = x; state.y = y; apply(k); },
     shape(k) { apply(k); },
     ripple(x, y) {
       if (state.k === 'touch') { apply('touch'); return; }
+      if (SOFT) {
+        sp.pt = 0.8; kick();
+        setTimeout(() => { sp.pt = 1; kick(); }, 120);
+        if (!document.getElementById('__kaviri_style_soft')) {
+          const st = document.createElement('style'); st.id = '__kaviri_style_soft';
+          st.textContent = '@keyframes __kaviri_s{from{transform:scale(.25);opacity:.95}' +
+            'to{transform:scale(1.5);opacity:0}}';
+          (document.head || document.documentElement).appendChild(st);
+        }
+        const R = 15 * Math.max(1, S * 0.85);
+        const d = document.createElement('div');
+        d.style.cssText = 'position:fixed;left:' + (x - R) + 'px;top:' + (y - R) + 'px;' +
+          'width:' + (2 * R) + 'px;height:' + (2 * R) + 'px;border-radius:50%;' +
+          'background:radial-gradient(circle,rgba(20,20,26,.34) 0,rgba(20,20,26,.22) 60%,rgba(20,20,26,0) 72%);' +
+          'box-shadow:inset 0 0 0 ' + Math.max(1.5, S) + 'px rgba(255,255,255,.6);' +
+          'z-index:2147483646;pointer-events:none;' +
+          'animation:__kaviri_s .55s cubic-bezier(.2,.7,.3,1) forwards';
+        (document.body || document.documentElement).appendChild(d);
+        setTimeout(() => d.remove(), 650);
+        return;
+      }
       if (!document.getElementById('__kaviri_style')) {
         const s = document.createElement('style'); s.id = '__kaviri_style';
         s.textContent = '@keyframes __kaviri_r{from{transform:scale(.4);opacity:1}' +
@@ -644,7 +768,8 @@ impl Session {
         if cursor.enabled {
             let source = CURSOR_JS
                 .replace("__KAVIRI_SCALE__", &format!("{:.4}", cursor.scale))
-                .replace("__KAVIRI_SHAPE__", &js_string(cursor.shape.unwrap_or("")));
+                .replace("__KAVIRI_SHAPE__", &js_string(cursor.shape.unwrap_or("")))
+                .replace("__KAVIRI_STYLE__", &js_string(cursor.style));
             cdp.send(
                 "Page.addScriptToEvaluateOnNewDocument",
                 json!({ "source": source }),
@@ -1812,6 +1937,15 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cursor_style_defaults_to_classic_and_takes_soft() {
+        let c = CursorCfg::parse("auto", 1.75).unwrap();
+        assert_eq!(c.style, "classic");
+        assert_eq!(c.with_style("soft").unwrap().style, "soft");
+        let err = c.with_style("fancy").err().unwrap();
+        assert!(err.contains("soft") && err.contains("classic"), "{err}");
+    }
 
     /// The regression this guards: `as_u64` answered `None` for any JSON number
     /// that was not a non-negative integer, so a duration written as a float was
