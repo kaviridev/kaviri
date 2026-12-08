@@ -103,9 +103,9 @@ OPTIONS:
                       (a phone frame's auto is touch: a tap dot, no pointer)
                       (default auto: whatever the OS would show)
   --cursor-scale <f>  pointer size against a 1x system cursor (default 1.75)
-  --cursor-style <s>  classic (macOS pointer, blue click ring, the default) or
-                      soft (rounded pointer on a spring glide that leans into
-                      its motion and presses in on a click)
+  --cursor-style <s>  soft (rounded pointer on a spring glide that leans into
+                      its motion and presses in on a click, the default) or
+                      classic (the macOS pointer with a blue click ring)
   --chromium <path>   browser binary (default: autodetect / $KAVIRI_CHROMIUM)
   --spool-dir <path>  where captured frames are spooled (default: a private
                       directory under $TMPDIR)
@@ -411,7 +411,7 @@ fn parse_argv_from<I: Iterator<Item = String>>(mut argv: I) -> Result<Parsed, St
     let mut smooth = "auto".to_string();
     let mut cursor = "auto".to_string();
     let mut cursor_scale = DEFAULT_CURSOR_SCALE;
-    let mut cursor_style = "classic".to_string();
+    let mut cursor_style = "soft".to_string();
     let mut frame: Option<String> = None;
     let mut frame_style: Option<String> = None;
     let mut frame_theme = "auto".to_string();

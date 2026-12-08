@@ -53,6 +53,22 @@ inputs:
     description: Name for the uploaded artifact.
     required: false
     default: demo
+  comment:
+    description: >-
+      On a pull request, post a comment with a GIF preview of the take that links to the full MP4,
+      and update that same comment on every later push. Needs `contents: write` (the preview is
+      kept on a branch) and `pull-requests: write`. Skipped, with a warning, where the token cannot
+      write, such as a pull request from a fork.
+    required: false
+    default: 'false'
+  preview-branch:
+    description: Branch the comment's GIF previews are committed to. Created on first use.
+    required: false
+    default: kaviri-previews
+  github-token:
+    description: Token for the comment and the preview branch.
+    required: false
+    default: ${{ github.token }}
 
 outputs:
   video:
@@ -203,9 +219,96 @@ runs:
         ls -lh "$OUT"
 
     - name: Upload
+      id: upload
       if: ${{ inputs.upload == 'true' }}
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: ${{ inputs.artifact-name }}
         path: ${{ inputs.out }}
         if-no-files-found: error
+
+    # A reviewer should see what changed without opening the CI run. GitHub will not play an
+    # artifact inline, so the comment shows a short GIF cut from the take, committed to a side
+    # branch so its URL works on private repositories too, and links it to the full MP4.
+    - name: Comment on the pull request
+      if: ${{ inputs.comment == 'true' && (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+        SHA: ${{ github.event.pull_request.head.sha }}
+        OUT: ${{ inputs.out }}
+        SCRIPT: ${{ inputs.script }}
+        BRANCH: ${{ inputs.preview-branch }}
+        NAME: ${{ inputs.artifact-name }}
+        ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        SERVER: ${{ github.server_url }}
+      run: |
+        set -euo pipefail
+        skip() { echo "::warning::kaviri: no pull request comment: $1"; exit 0; }
+        command -v gh >/dev/null 2>&1 || skip "the gh CLI is not on this runner"
+        command -v git >/dev/null 2>&1 || skip "git is not on this runner"
+
+        # Twelve seconds at 10 fps and 480 px wide: enough to show the change, small enough
+        # (a few MB at most) to load in a review.
+        gif="$RUNNER_TEMP/kaviri-preview.gif"
+        ffmpeg -v error -y -t 12 -i "$OUT" -vf \
+          "fps=10,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+          -loop 0 "$gif"
+
+        short="${SHA:0:12}"
+        file="pr-$PR/$NAME-$short.gif"
+        work="$(mktemp -d)"
+        (
+          cd "$work"
+          git init -q
+          git remote add origin "${SERVER/https:\/\//https://x-access-token:$GH_TOKEN@}/$REPO.git"
+          git config user.name "kaviri"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Two jobs can push previews at once, so a rejected push fetches and tries again.
+          for attempt in 1 2 3; do
+            if git fetch -q --depth 1 origin "$BRANCH" 2>/dev/null; then
+              git checkout -q -B "$BRANCH" FETCH_HEAD
+            else
+              git checkout -q --orphan "$BRANCH"
+              git rm -rq --cached . 2>/dev/null || true
+            fi
+            mkdir -p "pr-$PR"
+            cp "$gif" "$file"
+            git add "$file"
+            git commit -qm "kaviri preview for #$PR at $short" >/dev/null || true
+            if git push -q origin "HEAD:refs/heads/$BRANCH" 2>"$work.err"; then exit 0; fi
+            if grep -qiE "403|denied|not permitted|write access" "$work.err"; then exit 3; fi
+            sleep $((attempt * 2))
+          done
+          exit 4
+        ) || {
+          code=$?
+          [ "$code" -eq 3 ] && skip "this token cannot push to $BRANCH (a fork, or contents: write is missing)"
+          skip "could not push the preview to $BRANCH"
+        }
+
+        img="$SERVER/$REPO/blob/$BRANCH/$file?raw=true"
+        video="${ARTIFACT_URL:-$RUN_URL}"
+        marker="<!-- kaviri-demo:$NAME -->"
+        body="$marker
+        **Demo of \`${SHA:0:7}\`**, filmed from \`$SCRIPT\`
+
+        <a href=\"$video\"><img src=\"$img\" width=\"480\" alt=\"kaviri demo preview\"></a>
+
+        [Full MP4]($video) · [CI run]($RUN_URL) · re-filmed on every push by [kaviri](https://kaviri.dev)"
+        body="$(printf '%s\n' "$body" | sed 's/^        //')"
+
+        existing="$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+          --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null | head -n1 || true)"
+        if [ -n "$existing" ]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" >/dev/null \
+            || skip "could not update the comment (is pull-requests: write granted?)"
+          echo "kaviri: updated the demo comment on #$PR"
+        else
+          gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null \
+            || skip "could not post the comment (is pull-requests: write granted?)"
+          echo "kaviri: posted the demo comment on #$PR"
+        fi

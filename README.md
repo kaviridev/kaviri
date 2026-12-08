@@ -290,11 +290,12 @@ system's own wallpaper. The chrome is HTML, drawn once per take by the same
 headless browser, so its text uses real fonts and stays sharp at any size.
 
 Headless capture has no OS cursor, so kaviri draws one into the page as vector
-SVG, with a click ripple. It is part of the page, so the zoom transform carries
+SVG. It is part of the page, so the zoom transform carries
 it along and it cannot drift away from the click it belongs to. `--cursor none`
-turns it off. `--cursor-style soft` swaps the macOS pointer for the look screen
-recording apps use: a rounded arrowhead that glides on a spring, leans a little
-into its motion and presses in on each click.
+turns it off. By default it is the look screen recording apps use: a rounded
+arrowhead that glides on a spring, leans a little into its motion and presses in
+on each click. `--cursor-style classic` brings back the macOS pointer with a
+blue click ring.
 
 A canvas-heavy page (a game, a chart, a generative comic) paints five to ten
 frames a second in headless Chromium, and no camera makes that smooth.
@@ -326,6 +327,12 @@ to the code it films and the demo changes when the product does.
 
 The MP4 is uploaded as a workflow artifact. Pass `upload: false` if you would
 rather push it somewhere yourself.
+
+On a pull request, `comment: true` posts a GIF preview of the take on the pull
+request, linked to the full MP4, and updates that comment on every push, so the
+reviewer sees the change without opening the run. The script was written once;
+re-filming it costs no tokens. [docs/ci.md](docs/ci.md) has the permissions it
+needs.
 
 The action installs ffmpeg and Chromium, installs a Rust toolchain rather than
 assuming one, builds kaviri from its own checked-out source and runs the take.

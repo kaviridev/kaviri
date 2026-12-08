@@ -116,11 +116,11 @@ pub struct CursorCfg {
 pub const CURSOR_STYLES: &[(&str, &str)] = &[
     (
         "classic",
-        "the macOS pointer, eased between points, with a blue ring on a click (default)",
+        "the macOS pointer, eased between points, with a blue ring on a click",
     ),
     (
         "soft",
-        "a rounded pointer on a spring glide that leans into its motion and presses in on a click",
+        "a rounded pointer on a spring glide that leans into its motion and presses in on a click (default)",
     ),
 ];
 
@@ -181,7 +181,7 @@ impl Default for CursorCfg {
             shape: None,
             scale: DEFAULT_CURSOR_SCALE,
             enabled: true,
-            style: "classic",
+            style: "soft",
         }
     }
 }
@@ -208,20 +208,20 @@ impl CursorCfg {
                 shape: None,
                 scale,
                 enabled: false,
-                style: "classic",
+                style: "soft",
             }),
             "auto" => Ok(CursorCfg {
                 shape: None,
                 scale,
                 enabled: true,
-                style: "classic",
+                style: "soft",
             }),
             n => match CURSOR_SHAPES.iter().find(|(s, _)| *s == n) {
                 Some((s, _)) => Ok(CursorCfg {
                     shape: Some(s),
                     scale,
                     enabled: true,
-                    style: "classic",
+                    style: "soft",
                 }),
                 None => Err(format!(
                     "unknown cursor: {n}\n\nCursors:\n{}",
@@ -1939,10 +1939,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cursor_style_defaults_to_classic_and_takes_soft() {
+    fn cursor_style_defaults_to_soft_and_takes_classic() {
         let c = CursorCfg::parse("auto", 1.75).unwrap();
-        assert_eq!(c.style, "classic");
-        assert_eq!(c.with_style("soft").unwrap().style, "soft");
+        assert_eq!(c.style, "soft");
+        assert_eq!(c.with_style("classic").unwrap().style, "classic");
         let err = c.with_style("fancy").err().unwrap();
         assert!(err.contains("soft") && err.contains("classic"), "{err}");
     }

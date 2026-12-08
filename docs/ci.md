@@ -32,6 +32,38 @@ file exists. If you want the "the take filmed nothing" failure, copy the two che
     preset: readme
 ```
 
+### A demo on every pull request
+
+Add `comment: true` and the action comments on the pull request with a GIF preview of the take,
+linked to the full MP4, and updates that one comment on every later push, so a reviewer sees
+what changed without opening the CI run.
+
+```yaml
+on: pull_request
+permissions:
+  contents: write        # the GIF previews live on a side branch
+  pull-requests: write   # the comment
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Serve the app
+        run: |
+          npm ci && npm run build && npx serve -l 8099 dist &
+          until curl -sf http://127.0.0.1:8099/ >/dev/null; do sleep 0.25; done
+      - uses: kaviridev/kaviri@v1
+        with:
+          script: demos/checkout.jsonl
+          comment: true
+```
+
+GitHub will not play a workflow artifact inline, so the preview is the first twelve seconds of the
+take as a 480 px GIF, committed to `preview-branch` (default `kaviri-previews`, created on first
+use) and shown from there, which works on private repositories too. A pull request from a fork
+gets a read-only token, so the comment is skipped with a warning rather than failing the job.
+Nothing in the loop calls a model: the script was written once, and every re-film is free.
+
 ### Inputs
 
 | input | default | what it is |
@@ -43,7 +75,10 @@ file exists. If you want the "the take filmed nothing" failure, copy the two che
 | `scale` | `2` | capture supersampling |
 | `chromium-args` | empty | extra Chromium flags, appended to the ones the action already sets |
 | `upload` | `true` | upload the MP4 as a workflow artifact |
-| `artifact-name` | `demo` | name for that artifact |
+| `artifact-name` | `demo` | name for that artifact, and the key the PR comment is updated by |
+| `comment` | `false` | on a pull request, comment with a GIF preview linked to the MP4 |
+| `preview-branch` | `kaviri-previews` | branch the comment's GIFs are committed to |
+| `github-token` | `github.token` | token for the comment and the preview branch |
 
 One output, `video`, which is whatever `out` was.
 
