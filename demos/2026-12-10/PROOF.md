@@ -122,3 +122,23 @@ format|duration=37.300000
   cache path fix in particular can only be confirmed by the next hosted run's cache post-step.
 - The MP4s, `.srt` and `.vtt` are local files and are not committed (MP4s are gitignored by
   design).
+
+## Re-record at full frame rate (14:22-14:30, UTC+2)
+
+The first pair above was captured at about 4 frames a second on a loaded machine, so the motion
+was choppy. Both takes were filmed again through the same harness (the action's own "Install the
+speech engine" and "Record" step bodies) with `SLOWMO=4`, which is the action's `slowmo: 4` input.
+The wide take captured 1123 real frames. These are now `kaviri-wide.mp4` and `kaviri-vertical.mp4`;
+the first pass is kept locally in `first-pass/`.
+
+| | `kaviri-wide.mp4` | `kaviri-vertical.mp4` |
+|---|---|---|
+| preset | landscape | tiktok |
+| duration | 36.23 s | 36.30 s |
+| video | h264 1920x1080, 30 fps | h264 1080x1920, 30 fps |
+| audio | aac 48 kHz stereo, mean -20.9 dB, max -1.6 dB | aac 48 kHz stereo, mean -20.8 dB, max -1.3 dB |
+| duration > 2 s | pass | pass |
+| first-to-last PSNR < 50 dB | 26.08 dB, pass | 24.80 dB, pass |
+
+Wall time per take: about 230 s (wide) and 215 s (vertical) at `--scale 2 --slowmo 4`.
+The re-record and these checks were run and verified by Grok Bot.
