@@ -45,6 +45,31 @@ inputs:
       --disable-dev-shm-usage, so setting this adds to them rather than replacing them.
     required: false
     default: ''
+  tts:
+    description: >-
+      Speech engine for the script's say ops: piper, none, openai, elevenlabs, cloudflare or
+      command. Empty is kaviri's default, piper, which the action installs (and caches) only when
+      the script has a say op. A cloud engine reads its key from the job's environment.
+    required: false
+    default: ''
+  voice:
+    description: Voice for the say ops. A Piper voice from `kaviri voices` is installed with the engine.
+    required: false
+    default: ''
+  captions:
+    description: auto, file, burn or off. Empty is kaviri's default, auto.
+    required: false
+    default: ''
+  music:
+    description: A music bed to loop under the take, ducked under the narration. Use music you have the rights to.
+    required: false
+    default: ''
+  args:
+    description: >-
+      Any other `kaviri record` flags, split on whitespace and never evaluated, for example
+      `--audio --caption-style bold`.
+    required: false
+    default: ''
   upload:
     description: Upload the MP4 as a workflow artifact.
     required: false
@@ -82,6 +107,7 @@ runs:
     # disk, so cloning a remote would film a different commit than the one under test, and for
     # `uses: ./` it would film a tree the pull request has not touched at all.
     - name: Install ffmpeg and a browser
+      id: setup
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
@@ -164,6 +190,9 @@ runs:
         # The official rust images put cargo somewhere other than $HOME, and a cache keyed on a
         # literal ~/.cargo silently stores nothing there.
         echo "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" >> "$GITHUB_ENV"
+        # Under `uses: ./` github.action_path ends in `/./`, and actions/cache rejects any path
+        # with a `.` segment, so the target/ cache saved nothing. Resolve it once, here.
+        echo "dir=$(cd "$ACTION_PATH" && pwd -P)" >> "$GITHUB_OUTPUT"
 
         ffmpeg -version | head -1
         echo "browser: $browser"
@@ -179,7 +208,8 @@ runs:
         path: |
           ${{ env.CARGO_HOME }}/registry
           ${{ env.CARGO_HOME }}/git
-          ${{ github.action_path }}/target
+          ${{ steps.setup.outputs.dir }}/target
+          ~/.cache/kaviri
         # A GitHub cache entry is immutable once written, so a key that never changes freezes the
         # first build's target/ forever and the rebuild creeps back towards a cold one. Keying on
         # the commit writes a fresh entry every run and the prefix restores the newest of them.
@@ -190,6 +220,27 @@ runs:
       shell: bash
       working-directory: ${{ github.action_path }}
       run: cargo build --release --locked --quiet
+
+    # Piper is fetched, not bundled (it carries espeak-ng, which is GPL), so a fresh runner has
+    # none and a script with a say op failed with "Piper is not installed". It is installed only
+    # when something will speak through it, into ~/.cache/kaviri, which the cache above keeps.
+    - name: Install the speech engine
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        SCRIPT: ${{ inputs.script }}
+        TTS: ${{ inputs.tts }}
+        VOICE: ${{ inputs.voice }}
+      run: |
+        set -euo pipefail
+        engine="${TTS:-${KAVIRI_TTS:-piper}}"
+        if [ "$engine" != "piper" ] || ! grep -Eq '"op"[[:space:]]*:[[:space:]]*"say"' "$SCRIPT"; then
+          echo "kaviri: nothing for Piper to say; not installing it"
+          exit 0
+        fi
+        fix=(doctor --fix)
+        if [ -n "$VOICE" ]; then fix+=(--voice "$VOICE"); fi
+        "$ACTION_PATH/target/release/kaviri" "${fix[@]}"
 
     - name: Record
       shell: bash
@@ -205,6 +256,11 @@ runs:
         BACKGROUND: ${{ inputs.background }}
         SCALE: ${{ inputs.scale }}
         SLOWMO: ${{ inputs.slowmo }}
+        TTS: ${{ inputs.tts }}
+        VOICE: ${{ inputs.voice }}
+        CAPTIONS: ${{ inputs.captions }}
+        MUSIC: ${{ inputs.music }}
+        ARGS: ${{ inputs.args }}
         # Chromium's sandbox cannot start inside a CI container. This is a real reduction in
         # isolation, which is why kaviri does not do it by default and the runner opts in.
         KAVIRI_CHROMIUM_ARGS: --no-sandbox --disable-dev-shm-usage ${{ inputs.chromium-args }}
@@ -215,6 +271,12 @@ runs:
         args=(--script "$SCRIPT" --out "$OUT" --background "$BACKGROUND" --scale "$SCALE")
         if [ -n "$PRESET" ] && [ "$PRESET" != "none" ]; then args+=(--preset "$PRESET"); fi
         if [ "$SLOWMO" != "1" ]; then args+=(--slowmo "$SLOWMO"); fi
+        if [ -n "$TTS" ]; then args+=(--tts "$TTS"); fi
+        if [ -n "$VOICE" ]; then args+=(--voice "$VOICE"); fi
+        if [ -n "$CAPTIONS" ]; then args+=(--captions "$CAPTIONS"); fi
+        if [ -n "$MUSIC" ]; then args+=(--music "$MUSIC"); fi
+        # Split into words and appended as they are: nothing in ARGS is ever run as shell.
+        if [ -n "$ARGS" ]; then read -ra extra <<< "$ARGS"; args+=(${extra[@]+"${extra[@]}"}); fi
         "$ACTION_PATH/target/release/kaviri" record "${args[@]}"
         ls -lh "$OUT"
 

@@ -74,6 +74,11 @@ Nothing in the loop calls a model: the script was written once, and every re-fil
 | `background` | `auto` | a background name, `auto`, or `none` |
 | `scale` | `2` | capture supersampling |
 | `chromium-args` | empty | extra Chromium flags, appended to the ones the action already sets |
+| `tts` | empty (piper) | speech engine for `say` ops: `piper`, `none`, `openai`, `elevenlabs`, `cloudflare`, `command` |
+| `voice` | empty | voice for `say` ops; a Piper voice from `kaviri voices` is installed with the engine |
+| `captions` | empty (auto) | `auto`, `file`, `burn` or `off` |
+| `music` | empty | a music bed, looped and ducked under the narration |
+| `args` | empty | any other `kaviri record` flags, split on whitespace and never evaluated |
 | `upload` | `true` | upload the MP4 as a workflow artifact |
 | `artifact-name` | `demo` | name for that artifact, and the key the PR comment is updated by |
 | `comment` | `false` | on a pull request, comment with a GIF preview linked to the MP4 |
@@ -101,13 +106,37 @@ disk, so it builds from `github.action_path` and nothing else.
 3. **Set `CARGO_HOME`.** The official Rust images put cargo somewhere other than `$HOME`, and a
    cache keyed on a literal `~/.cargo` silently stores nothing.
 4. **Install a stable Rust toolchain** rather than assuming one is present.
-5. **Restore the build cache**, keyed `kaviri-<os>-<arch>-<sha>` with a prefix restore key. The
-   key carries the commit on purpose: a GitHub cache entry is immutable once written, so a
-   constant key freezes the first build's `target/` forever and every later build creeps back
-   towards a cold one.
+5. **Restore the build cache** (cargo's registry, `target/` and `~/.cache/kaviri`), keyed
+   `kaviri-<os>-<arch>-<sha>` with a prefix restore key. The key carries the commit on purpose:
+   a GitHub cache entry is immutable once written, so a constant key freezes the first build's
+   `target/` forever and every later build creeps back towards a cold one. The action's path is
+   resolved first, because under `uses: ./` `github.action_path` ends in `/./` and
+   `actions/cache` refuses a path with a `.` in it.
 6. **`cargo build --release --locked --quiet`** in the action's own checkout.
-7. **Record.**
-8. **Upload**, with `if-no-files-found: error`.
+7. **Install the speech engine**, only if the script has a `say` op and the engine is Piper.
+8. **Record.**
+9. **Upload**, with `if-no-files-found: error`.
+
+### Narration in CI
+
+A take is silent unless something in it speaks. A `say` op needs a speech engine, and Piper is
+fetched rather than bundled, so a fresh runner has none. The action installs it with
+`kaviri doctor --fix` when the script has a `say` op and `tts` is empty or `piper`, and keeps it
+in `~/.cache/kaviri` with the build cache, so later runs do not download it again.
+
+```yaml
+- uses: kaviridev/kaviri@v1
+  with:
+    script: demos/checkout.jsonl
+    preset: tiktok
+    voice: en_US-norman-medium
+    captions: burn
+```
+
+A cloud engine (`tts: elevenlabs`, say) reads its key from the job's environment, so put the
+secret in `env:` on the step, never in `args`. The `.srt` and `.vtt` written beside the MP4 are
+not uploaded; add them to your own upload step if you want them. Use `tts: none` to test a
+script's timing and captions with no engine at all.
 
 ### The two environment variables the action sets that you should not set locally
 

@@ -191,6 +191,17 @@ dated `[0.1.0]` heading, when the tag is cut.
 
 ### Fixed
 
+- Every take the GitHub Action filmed was silent. The action had no way to pass
+  `--tts`, `--voice`, `--captions` or `--music`, and never installed Piper, so a
+  script with a `say` op failed on a fresh runner with `Piper is not installed`
+  and one without came out with no audio stream at all. It now has `tts`,
+  `voice`, `captions`, `music` and an `args` passthrough (split into words,
+  never evaluated), and runs `kaviri doctor --fix` when the script has a `say`
+  op for Piper to speak, with `~/.cache/kaviri` kept in the build cache. Every
+  new input defaults to empty, so an existing workflow records exactly as it did.
+- The action's build cache saved no `target/` under `uses: ./`, where
+  `github.action_path` ends in `/./` and `actions/cache` rejects the path. The
+  path is resolved before the cache step sees it.
 - Serve mode captured nothing between ops. The capture pump only ran inside an
   executing op, so every gap while the driving agent was thinking rendered as
   a freeze frame. Both serve readers now drive the pump on a clock.
