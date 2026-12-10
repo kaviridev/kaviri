@@ -1,0 +1,30 @@
+# A narrated take of the example app, filmed through the action's own Record step to prove
+# that a CI take speaks. Serve the page first, as demo.yml does:
+#   python3 -m http.server 8099 --directory examples
+# Each say starts where it is; the wait after it stretches until the line has been said.
+{"op":"navigate","url":"http://127.0.0.1:8099/"}
+{"op":"wait","selector":"#q","timeout_ms":30000}
+{"op":"start_recording"}
+{"op":"wait","ms":600}
+{"op":"say","text":"Nobody filmed this demo by hand. kaviri recorded it from a script, on every push."}
+{"op":"wait","ms":300}
+{"op":"say","text":"This is Parcel. Tracking a shipment takes one field."}
+{"op":"wait","ms":300}
+{"op":"type","selector":"#q","text":"14 Rue Lafayette, Paris","typewriter_ms":60}
+{"op":"wait","ms":400}
+{"op":"say","text":"Then one click."}
+{"op":"wait","ms":200}
+{"op":"click","selector":"#go"}
+{"op":"wait","selector":"li","timeout_ms":15000}
+{"op":"mark","label":"tracked"}
+{"op":"say","text":"The shipment lands in the list, already in transit."}
+{"op":"wait","ms":600}
+{"op":"say","text":"And the header has something new since the last take: a live tracking status."}
+{"op":"wait","ms":200}
+{"op":"hover","selector":"#status","ms":900}
+{"op":"wait","ms":1400}
+{"op":"say","text":"Change the page, and the next build films it again, voice and captions included."}
+{"op":"wait","ms":400}
+{"op":"say","text":"kaviri. Demos that never go out of date."}
+{"op":"wait","ms":1800}
+{"op":"stop_recording"}
