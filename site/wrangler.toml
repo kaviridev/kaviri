@@ -87,7 +87,7 @@ OWNER_EMAIL = "usekaviri@gmail.com"
 OUTBOUND_ENABLED = "1"
 OUTBOUND_START = "2026-11-16"
 OUTBOUND_MAX = "15"
-OUTBOUND_FROM = "Nigel at kaviri <nigel@trykaviri.com>"
+OUTBOUND_FROM = "kaviri <nigel@trykaviri.com>"
 OUTBOUND_REPLY_TO = "hello@kaviri.dev"
 # Cloudflare Access protects /admin (email one-time code); the Worker verifies its JWT.
 ACCESS_TEAM_DOMAIN = "misty-disk-5af2.cloudflareaccess.com"

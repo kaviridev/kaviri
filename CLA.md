@@ -5,7 +5,7 @@ or anything else to kaviri. It is short on purpose. If a sentence here is not
 clear to you, open an issue and ask, because an agreement you cannot explain
 is not worth signing.
 
-"The project" means kaviri and its maintainer, Isheanesu Misi. "You" means
+"The project" means kaviri (https://kaviri.dev). "You" means
 the person or the company sending the contribution. "Contribution" means
 anything you send the project: code, patches, documentation, examples,
 scripts, test fixtures, designs.

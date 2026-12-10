@@ -24,13 +24,11 @@ dated `[0.1.0]` heading, when the tag is cut.
 
 ### Changed
 
-- The repository moved to `github.com/kaviridev/kaviri`, owned by the kaviridev
-  organization. GitHub redirects the old `thisisisheanesu/kaviri` URLs, including
-  `uses: thisisisheanesu/kaviri@v1`, but new workflows should name `kaviridev/kaviri`.
+- The repository is at `github.com/kaviridev/kaviri`, owned by the kaviridev
+  organization. Workflows should name `kaviridev/kaviri`.
 - The tool is called **kaviri**, not lensa. The old name collided with an
   existing product. The binary, the crate, the temp paths and every message
-  carry the new name, and the repository moved to
-  `github.com/thisisisheanesu/kaviri`.
+  carry the new name, and the project is at https://kaviri.dev.
 - Every environment variable moved from `LENSA_*` to `KAVIRI_*`:
   `KAVIRI_CHROMIUM`, `KAVIRI_CHROMIUM_ARGS`, `KAVIRI_FFMPEG`,
   `KAVIRI_SPOOL_DIR`, `KAVIRI_MAX_SPOOL_BYTES`, `KAVIRI_KEEP_TEMP`,

@@ -1,6 +1,6 @@
 name: kaviri
 description: Record a product demo from a script, in CI, so it is never out of date.
-author: Vambo AI
+author: kaviri
 
 branding:
   icon: video
