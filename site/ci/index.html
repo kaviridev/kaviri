@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kaviri in CI: your demo is re-filmed on every UI change</title>
+<!-- Not approved for publishing: kept out of search, sitemap.xml and llms*.txt on purpose. -->
+<meta name="robots" content="noindex">
+<meta name="description" content="Put a kaviri script in your repo and the GitHub Action films a fresh demo video whenever the UI changes. Free and open source, Apache 2.0.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/brand/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+
+<link rel="stylesheet" href="/brand/tokens.css?v=5">
+<link rel="stylesheet" href="/style.css?v=5">
+<link rel="stylesheet" href="/ci/ci.css?v=1">
+<script src="/site.js?v=5"></script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head" data-nav="closed">
+  <div class="wrap head-in">
+    <a class="wordmark" href="/"><svg class="mark" viewBox="0 0 100 100" width="26" height="26" aria-hidden="true"><rect x="8" y="8" width="62" height="62" rx="13" fill="none" stroke="#3ddc97" stroke-width="6" opacity="0.5"/><rect x="30" y="30" width="62" height="62" rx="13" fill="#3ddc97"/><path d="M53 48L53 74L75 61Z" fill="#0e1013" stroke="#0e1013" stroke-width="3" stroke-linejoin="round"/></svg>kaviri</a>
+    <button class="nav-toggle" type="button" id="nav-toggle"
+            aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+      <span class="bars" aria-hidden="true"></span>
+    </button>
+    <nav id="site-nav" aria-label="Main">
+      <div class="nav-links">
+        <a href="/#features">Product</a>
+        <a href="/docs/">Docs</a>
+        <a href="/docs/ci/">CI guide</a>
+        <a href="#install">Install</a>
+        <a href="#free">Pricing</a>
+        <span class="nav-cta">
+          <a class="btn btn-ghost btn-sm gh-stars" href="https://github.com/kaviridev/kaviri"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+          <a class="btn btn-primary btn-sm" href="#install">Add the Action</a>
+        </span>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="ci-hero" aria-labelledby="ci-title">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow">kaviri for CI</p>
+      <h1 id="ci-title">The UI changed. <span class="hl">CI already <span class="nowrap">re-filmed</span> the demo.</span></h1>
+      <p class="lede">Keep a short script next to your code. When a pull request changes the interface, the GitHub Action films a fresh take of your app, uploads the MP4, and can post a preview on the pull request. Nobody books an afternoon to re-record anything.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#install">Add it to your workflow <span class="arrow" aria-hidden="true">&rarr;</span></a>
+        <a class="btn btn-secondary" href="#demo">Watch a fresh take</a>
+      </div>
+      <ul class="ci-facts" aria-label="At a glance">
+        <li><b>Free</b> Apache 2.0, forever</li>
+        <li><b>1 script</b> wide and vertical cuts</li>
+        <li><b>0 clicks</b> to re-record</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="demo" class="ci-demo" aria-labelledby="demo-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow">Filmed today</p>
+        <h2 id="demo-title">One script, two cuts, no editing pass.</h2>
+        <p class="lede">Both videos below come from the same 26-op script. The only difference is the preset: <code>landscape</code> for the wide take, <code>tiktok</code> for the 9:16 one. The narration, captions and camera moves are all derived from the script.</p>
+      </div>
+
+      <div class="ci-reel">
+        <figure class="ci-video ci-video-wide">
+          <video controls muted playsinline preload="metadata" width="1280" height="720"
+                 poster="/ci/kaviri-wide.jpg?v=1" aria-describedby="demo-desc">
+            <source src="/ci/kaviri-wide.mp4?v=1" type="video/mp4">
+            <track kind="captions" src="/ci/kaviri-wide.vtt?v=1" srclang="en" label="English" default>
+            <a href="/ci/kaviri-wide.mp4?v=1">Download the wide take (MP4)</a>
+          </video>
+          <figcaption><b>Wide, 16:9.</b> 36 s, 1280&times;720, narrated, starts muted.</figcaption>
+        </figure>
+        <figure class="ci-video ci-video-tall">
+          <video controls muted playsinline preload="metadata" width="720" height="1280"
+                 poster="/ci/kaviri-vertical.jpg?v=1" aria-describedby="demo-desc">
+            <source src="/ci/kaviri-vertical.mp4?v=1" type="video/mp4">
+            <track kind="captions" src="/ci/kaviri-vertical.vtt?v=1" srclang="en" label="English" default>
+            <a href="/ci/kaviri-vertical.mp4?v=1">Download the vertical take (MP4)</a>
+          </video>
+          <figcaption><b>Vertical, 9:16.</b> Same script, for Reels and Shorts.</figcaption>
+        </figure>
+      </div>
+
+      <div class="ci-desc" id="demo-desc">
+        <h3>What happens in the take</h3>
+        <p>A small shipment tracker called Parcel opens in a browser. A narrator says the demo was recorded from a script, not by hand. The address <q>14 Rue Lafayette, Paris</q> is typed into the tracking field, the Track button is clicked, and the shipment appears in the list marked <q>In transit</q>. The camera then moves to a new <q>Live tracking</q> status chip in the header, the part of the UI that changed since the previous take, and the narrator closes with <q>Demos that never go out of date.</q> Captions follow the narration.</p>
+        <p class="ci-note">Filmed on 10 December 2026 by running the action's own install and record steps on a local machine, then the two checks from <code>demo.yml</code>: both takes passed (first-to-last PSNR 26.1 dB and 24.8 dB, under the 50 dB limit).</p>
+      </div>
+
+      <details class="ci-script">
+        <summary>The script that filmed it <span class="muted">(demos/2026-12-10/take.jsonl)</span></summary>
+<pre data-lang="json"><code>{"op":"navigate","url":"http://127.0.0.1:8099/"}
+{"op":"wait","selector":"#q","timeout_ms":30000}
+{"op":"start_recording"}
+{"op":"wait","ms":600}
+{"op":"say","text":"Nobody filmed this demo by hand. kaviri recorded it from a script, on every push."}
+{"op":"wait","ms":300}
+{"op":"say","text":"This is Parcel. Tracking a shipment takes one field."}
+{"op":"wait","ms":300}
+{"op":"type","selector":"#q","text":"14 Rue Lafayette, Paris","typewriter_ms":60}
+{"op":"wait","ms":400}
+{"op":"say","text":"Then one click."}
+{"op":"wait","ms":200}
+{"op":"click","selector":"#go"}
+{"op":"wait","selector":"li","timeout_ms":15000}
+{"op":"mark","label":"tracked"}
+{"op":"say","text":"The shipment lands in the list, already in transit."}
+{"op":"wait","ms":600}
+{"op":"say","text":"And the header has something new since the last take: a live tracking status."}
+{"op":"wait","ms":200}
+{"op":"hover","selector":"#status","ms":900}
+{"op":"wait","ms":1400}
+{"op":"say","text":"Change the page, and the next build films it again, voice and captions included."}
+{"op":"wait","ms":400}
+{"op":"say","text":"kaviri. Demos that never go out of date."}
+{"op":"wait","ms":1800}
+{"op":"stop_recording"}</code></pre>
+      </details>
+    </div>
+  </section>
+
+  <section id="how" class="ci-how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow">How it re-records</p>
+        <h2 id="how-title">A UI change goes in. A fresh take comes out.</h2>
+      </div>
+
+      <ol class="ci-flow">
+        <li class="ci-step">
+          <span class="ci-num" aria-hidden="true">1</span>
+          <h3>The script lives in the repo</h3>
+          <p>A <code>.jsonl</code> file of ops sits next to the code it films, reviewed and versioned like the rest. You write it once.</p>
+          <div class="ci-vis" aria-hidden="true">
+            <div class="ci-file"><span class="ci-file-name">demos/checkout.jsonl</span>
+<pre><code>{"op":"navigate","url":"http://127.0.0.1:8099/"}
+{"op":"type","selector":"#q","text":"…"}
+{"op":"click","selector":"#go"}
+{"op":"wait","ms":1600}</code></pre></div>
+          </div>
+        </li>
+        <li class="ci-step">
+          <span class="ci-num" aria-hidden="true">2</span>
+          <h3>A pull request changes the UI</h3>
+          <p>The workflow runs <code>on: pull_request</code>, or on <code>push</code> with a <code>paths:</code> filter so only interface changes trigger a take. The script does not change.</p>
+          <div class="ci-vis" aria-hidden="true">
+            <div class="ci-diff">
+              <span class="ci-diff-head">src/Header.tsx</span>
+              <span class="ci-del">-  &lt;Logo /&gt;</span>
+              <span class="ci-add">+  &lt;Logo /&gt;&lt;StatusChip live /&gt;</span>
+            </div>
+          </div>
+        </li>
+        <li class="ci-step">
+          <span class="ci-num" aria-hidden="true">3</span>
+          <h3>CI films a fresh take and checks it</h3>
+          <p>The action builds kaviri, records the take and uploads the MP4 as an artifact. Two short check steps fail the job if the take filmed nothing. With <code>comment: true</code> the pull request gets a GIF preview linked to the MP4, updated on every push.</p>
+          <div class="ci-vis" aria-hidden="true">
+            <div class="ci-checks">
+              <span class="ci-check"><i class="ok"></i>kaviri / record <em>uploaded demo.mp4</em></span>
+              <span class="ci-check"><i class="ok"></i>check / duration <em>36.2 s &gt; 2 s</em></span>
+              <span class="ci-check"><i class="ok"></i>check / page moved <em>PSNR 26.1 dB</em></span>
+              <span class="ci-check"><i class="cm"></i>PR comment <em>GIF preview</em></span>
+            </div>
+          </div>
+        </li>
+      </ol>
+      <p class="ci-fine">The action itself fails only if the recorder fails or no file is written. The duration and first-to-last-frame checks live in kaviri's own <code>.github/workflows/demo.yml</code>; copy those two steps into your workflow to get the red build. The preview is the first twelve seconds as a 480&nbsp;px GIF, committed to a <code>kaviri-previews</code> branch, and needs <code>contents: write</code> and <code>pull-requests: write</code>. Pull requests from forks skip the comment with a warning.</p>
+    </div>
+  </section>
+
+  <section id="install" class="ci-install" aria-labelledby="install-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow">Install</p>
+        <h2 id="install-title">Two steps in your workflow.</h2>
+        <p class="lede">Serve your app, then point the action at the script. It installs ffmpeg and a browser if the runner has none, on Linux and macOS runners.</p>
+      </div>
+
+      <div class="code ci-code" data-tabs>
+        <div class="code-tabs" role="tablist" aria-label="Install options">
+          <button type="button" role="tab" id="t-action" aria-selected="true" aria-controls="p-action">GitHub Action</button>
+          <button type="button" role="tab" id="t-pr" aria-selected="false" aria-controls="p-pr" tabindex="-1">Preview on every PR</button>
+          <button type="button" role="tab" id="t-voice" aria-selected="false" aria-controls="p-voice" tabindex="-1">Narration</button>
+          <button type="button" role="tab" id="t-check" aria-selected="false" aria-controls="p-check" tabindex="-1">The check</button>
+          <button type="button" role="tab" id="t-cli" aria-selected="false" aria-controls="p-cli" tabindex="-1">Local CLI</button>
+        </div>
+<pre id="p-action" role="tabpanel" aria-labelledby="t-action" tabindex="0" data-lang="yaml"><code>- uses: actions/checkout@v4
+
+- name: Serve the app
+  run: |
+    npm run build &amp;&amp; npx serve -l 8099 dist &amp;
+    until curl -sf http://127.0.0.1:8099/ &gt;/dev/null; do sleep 0.25; done
+
+- uses: kaviridev/kaviri@v1
+  with:
+    script: demos/checkout.jsonl
+    out: checkout.mp4
+    preset: readme</code></pre>
+<pre id="p-pr" role="tabpanel" aria-labelledby="t-pr" tabindex="0" data-lang="yaml" hidden><code>on: pull_request
+permissions:
+  contents: write        # the GIF previews live on a side branch
+  pull-requests: write   # the comment
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Serve the app
+        run: |
+          npm ci &amp;&amp; npm run build &amp;&amp; npx serve -l 8099 dist &amp;
+          until curl -sf http://127.0.0.1:8099/ &gt;/dev/null; do sleep 0.25; done
+      - uses: kaviridev/kaviri@v1
+        with:
+          script: demos/checkout.jsonl
+          comment: true</code></pre>
+<pre id="p-voice" role="tabpanel" aria-labelledby="t-voice" tabindex="0" data-lang="yaml" hidden><code>- uses: kaviridev/kaviri@v1
+  with:
+    script: demos/checkout.jsonl
+    preset: tiktok
+    voice: en_US-norman-medium
+    captions: burn</code></pre>
+<pre id="p-check" role="tabpanel" aria-labelledby="t-check" tabindex="0" data-lang="yaml" hidden><code>- name: Check the page actually moved
+  env:
+    OUT: ${{ matrix.out }}
+  run: |
+    set -euo pipefail
+    ffmpeg -nostdin -v error -y -ss 0.5     -i "$OUT" -frames:v 1 "$RUNNER_TEMP/first.png"
+    ffmpeg -nostdin -v error -y -sseof -0.5 -i "$OUT" -frames:v 1 "$RUNNER_TEMP/last.png"
+    ffmpeg -nostdin -v error \
+      -i "$RUNNER_TEMP/first.png" -i "$RUNNER_TEMP/last.png" \
+      -lavfi "psnr=stats_file=$RUNNER_TEMP/psnr.log" -f null -
+    psnr=$(sed -n 's/.*psnr_avg:\([^ ]*\).*/\1/p' "$RUNNER_TEMP/psnr.log" | head -1)
+    echo "first-to-last psnr: ${psnr:-none}"
+    if [ -z "$psnr" ] || [ "$psnr" = "inf" ]; then
+      echo "the first and last frames are identical; the take filmed nothing"
+      exit 1
+    fi
+    awk -v p="$psnr" 'BEGIN { exit (p + 0 &lt; 50.0) ? 0 : 1 }' \
+      || { echo "the first and last frames are the same picture; the take filmed nothing"; exit 1; }</code></pre>
+<pre id="p-cli" role="tabpanel" aria-labelledby="t-cli" tabindex="0" data-lang="sh" hidden><code># build once
+cargo install --git https://github.com/kaviridev/kaviri
+
+# check it found Chromium and ffmpeg
+kaviri doctor
+
+# film it
+kaviri record --script demos/checkout.jsonl --out checkout.mp4</code></pre>
+      </div>
+      <p class="ci-fine ci-code-note">The check is copied from kaviri's own <code>demo.yml</code>, where <code>OUT</code> comes from a build matrix. In your workflow, set <code>OUT</code> to the same path as the action's <code>out</code>. The duration check that sits beside it is in the <a href="/docs/ci/">CI guide</a>.</p>
+
+      <div class="ci-inputs">
+        <h3>The inputs you will reach for</h3>
+        <div class="ci-table-wrap" tabindex="0" role="region" aria-label="Action inputs">
+          <table>
+            <thead><tr><th scope="col">input</th><th scope="col">default</th><th scope="col">what it is</th></tr></thead>
+            <tbody>
+              <tr><td><code>script</code></td><td>required</td><td>path to the <code>.jsonl</code> script of ops</td></tr>
+              <tr><td><code>out</code></td><td><code>demo.mp4</code></td><td>where to write the MP4</td></tr>
+              <tr><td><code>preset</code></td><td><code>desktop</code></td><td><code>desktop</code>, <code>tiktok</code>, <code>reels</code>, <code>shorts</code>, <code>square</code>, <code>landscape</code>, <code>readme</code>, <code>phone</code></td></tr>
+              <tr><td><code>comment</code></td><td><code>false</code></td><td>on a pull request, comment with a GIF preview linked to the MP4</td></tr>
+              <tr><td><code>voice</code></td><td>empty</td><td>voice for <code>say</code> ops; a Piper voice is installed with the engine</td></tr>
+              <tr><td><code>captions</code></td><td>empty (auto)</td><td><code>auto</code>, <code>file</code>, <code>burn</code> or <code>off</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="ci-fine">Every input, including <code>tts</code>, <code>music</code>, <code>args</code> and <code>upload</code>, is in the <a href="/docs/ci/">CI guide</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="free" class="ci-free" aria-labelledby="free-title">
+    <div class="wrap">
+      <div class="ci-free-card">
+        <div>
+          <p class="eyebrow">Pricing</p>
+          <h2 id="free-title">The tool is free. All of it.</h2>
+          <p class="lede">kaviri is open source under Apache 2.0, with no revenue threshold and no field-of-use limit. Running it on your laptop or in your own CI is free, forever.</p>
+        </div>
+        <ul class="ci-ticks">
+          <li>The recorder, the GitHub Action and the MCP server</li>
+          <li>Narration, captions, device frames and every preset</li>
+          <li>No account, no licence key, nothing phones home</li>
+          <li>Self-hosted runners work the same as GitHub-hosted ones</li>
+        </ul>
+        <p class="ci-price">$0 <small>local and self-hosted, forever</small></p>
+        <a class="btn btn-secondary" href="https://github.com/kaviridev/kaviri">Read the source</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- HYPOTHESIS: $750 done-for-you offer, not validated; CTA intentionally inert -->
+  <section id="setup" class="ci-setup" aria-labelledby="setup-title">
+    <div class="wrap">
+      <div class="ci-setup-card">
+        <p class="ci-optional">Optional, and separate from the free tool</p>
+        <h2 id="setup-title">Done-for-you setup <span class="nowrap">— $750 (one-time)</span></h2>
+        <p>A pilot offer for teams who want the demo in CI without spending their own week on it. You keep using the free tool; this is only the setup work.</p>
+        <ol class="ci-setup-steps">
+          <li><b>We write your first scripts</b> for the flows you want on your landing page and README.</li>
+          <li><b>We wire the Action into your CI</b>, with the checks and the pull request preview.</li>
+          <li><b>We hand it over:</b> the scripts and workflow live in your repo, and you own them.</li>
+        </ol>
+        <p class="ci-fine">One payment, once. It is not a subscription and does not include hosting. Hosted service: not available yet.</p>
+        <button class="btn ci-inert" type="button" disabled aria-disabled="true" data-cta="pilot">Pilot opening soon</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <a class="wordmark" href="/"><svg class="mark" viewBox="0 0 100 100" width="26" height="26" aria-hidden="true"><rect x="8" y="8" width="62" height="62" rx="13" fill="none" stroke="#3ddc97" stroke-width="6" opacity="0.5"/><rect x="30" y="30" width="62" height="62" rx="13" fill="#3ddc97"/><path d="M53 48L53 74L75 61Z" fill="#0e1013" stroke="#0e1013" stroke-width="3" stroke-linejoin="round"/></svg>kaviri</a>
+      <p>The open-source demo recorder for web apps that runs in your CI.</p>
+    </div>
+    <div class="foot-col">
+      <h2 class="foot-h">Product</h2>
+      <a href="/#features">Features</a>
+      <a href="/play/">Playground</a>
+    </div>
+    <div class="foot-col">
+      <h2 class="foot-h">Developers</h2>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ci/">CI guide</a>
+      <a href="/docs/mcp/">MCP server</a>
+      <a href="https://github.com/kaviridev/kaviri">GitHub</a>
+    </div>
+    <div class="foot-col">
+      <h2 class="foot-h">Company</h2>
+      <a href="/company/">Company</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
+    </div>
+  </div>
+  <div class="wrap foot-base">
+    <span>&copy; 2026 kaviri &middot; <a href="https://github.com/kaviridev/kaviri/blob/main/LICENSE">Apache 2.0</a></span>
+    <span><span class="pron">ka-VEE-ree</span>: ChiShona for twice, a second time.</span>
+  </div>
+</footer>
+<script src="/nav.js?v=6"></script>
+</body>
+</html>

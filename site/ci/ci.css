@@ -1,0 +1,312 @@
+/* /ci/: the CI product page. Loaded after style.css and only on this page, so every rule is
+   scoped to a ci- class. Colours go through the brand's semantic tokens, so dark mode comes
+   for free from tokens.css. */
+
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip:focus { top: 12px; }
+
+/* Code chips in body text sit on the page, not on a card. */
+.ci-hero code, .ci-demo code, .ci-how code, .ci-install code, .ci-setup code { overflow-wrap: anywhere; }
+
+/* style.css gives code inside a p or li a light chip. Inside these dark code blocks that turns
+   every line into a pale bar, so the chip is taken off again. */
+.ci-step pre code, .ci-script pre code { background: none; border: 0; padding: 0; border-radius: 0; color: inherit; }
+
+.nowrap { white-space: nowrap; }
+
+/* ------------------------------------------------------------------ hero */
+
+.ci-hero { position: relative; isolation: isolate; padding-top: 72px; padding-bottom: 40px; }
+@media (min-width: 900px) { .ci-hero { padding-top: 112px; padding-bottom: 56px; } }
+.ci-hero h1 { max-width: 19ch; margin-bottom: 24px; }
+.ci-hero .hl {
+  background: linear-gradient(100deg, var(--accent) 10%, var(--brand-green) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.ci-hero .lede { max-width: 56ch; margin-bottom: 32px; }
+
+.ci-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  list-style: none;
+  margin: 44px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  max-width: 720px;
+}
+.ci-facts li {
+  flex: 1 1 180px;
+  padding: 18px 24px 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.ci-facts b {
+  display: block;
+  font-family: var(--k-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------------------ demo */
+
+.ci-demo { padding-top: 40px; }
+.ci-reel { display: grid; gap: 24px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .ci-reel { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr); gap: 28px; } }
+
+.ci-video { margin: 0; min-width: 0; }
+.ci-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--night);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px -28px rgba(0,0,0,.45), 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.ci-video-wide video { aspect-ratio: 16 / 9; }
+.ci-video-tall { max-width: 340px; width: 100%; justify-self: center; }
+.ci-video-tall video { aspect-ratio: 9 / 16; }
+.ci-video figcaption { margin-top: 12px; font-size: 0.86rem; color: var(--muted); }
+.ci-video figcaption b { color: var(--ink); font-weight: 600; }
+
+.ci-desc {
+  margin-top: 40px;
+  padding: 24px 28px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--bg-subtle, var(--k-surface));
+}
+.ci-desc h3 { margin: 0 0 10px; }
+.ci-desc p { color: var(--muted); max-width: 78ch; }
+.ci-desc p:last-child { margin-bottom: 0; }
+.ci-note { font-size: 0.88rem; }
+
+.ci-script { margin-top: 20px; border: 1px solid var(--line); border-radius: 10px; }
+.ci-script summary {
+  padding: 14px 20px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.ci-script summary .muted { font-family: var(--k-mono); font-size: 0.78rem; font-weight: 500; overflow-wrap: anywhere; }
+.ci-script pre { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; background: var(--night); color: var(--night-ink); max-height: 420px; }
+
+/* ------------------------------------------------------------------ how */
+
+.ci-how { background: var(--bg-subtle, var(--k-surface)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ci-flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); counter-reset: none; }
+@media (min-width: 960px) { .ci-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
+
+.ci-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 24px 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface, var(--k-paper));
+  min-width: 0;
+}
+/* The connector between steps, on wide screens only. */
+@media (min-width: 960px) {
+  .ci-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 44px;
+    right: -21px;
+    width: 22px;
+    height: 2px;
+    background: var(--accent);
+  }
+}
+.ci-num {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 0.82rem var(--k-mono);
+}
+.ci-step h3 { font-size: 1.12rem; margin: 0 0 8px; }
+.ci-step p { color: var(--muted); font-size: 0.94rem; margin-bottom: 20px; }
+
+.ci-vis { margin-top: auto; }
+.ci-file, .ci-diff, .ci-checks {
+  border-radius: 10px;
+  background: var(--night);
+  color: var(--night-ink);
+  font-family: var(--k-mono);
+  font-size: 0.72rem;
+  line-height: 1.7;
+  overflow: hidden;
+}
+.ci-file-name, .ci-diff-head {
+  display: block;
+  padding: 8px 14px;
+  background: var(--night-2);
+  border-bottom: 1px solid var(--night-line);
+  color: var(--night-muted);
+}
+.ci-file pre { margin: 0; padding: 12px 14px; border: 0; background: transparent; color: var(--night-ink); font-size: inherit; white-space: pre; overflow-x: auto; }
+.ci-diff span:not(.ci-diff-head) { display: block; padding: 2px 14px; white-space: pre; overflow-x: auto; }
+.ci-diff span:nth-child(2) { padding-top: 10px; }
+.ci-diff span:last-child { padding-bottom: 12px; }
+.ci-del { color: #ff9a90; background: rgba(255, 107, 94, .1); }
+.ci-add { color: #8ef0c4; background: rgba(61, 220, 151, .1); }
+.ci-checks { padding: 6px 0; }
+.ci-check { display: flex; align-items: center; gap: 10px; padding: 6px 14px; }
+.ci-check i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.ci-check i.ok { background: var(--brand-green); }
+.ci-check i.cm { background: #b4a7ff; }
+.ci-check em { margin-left: auto; font-style: normal; color: var(--night-muted); white-space: nowrap; }
+
+.ci-fine { margin-top: 24px; font-size: 0.86rem; color: var(--muted); max-width: 86ch; }
+.ci-fine a { text-decoration-color: var(--accent); }
+
+/* ------------------------------------------------------------------ install */
+
+.ci-code { max-width: 920px; }
+.ci-code pre { max-height: 560px; }
+.ci-code [role="tabpanel"]:focus-visible { outline: 2px solid var(--brand-green); outline-offset: -2px; border-radius: 0; }
+.code-tabs button:focus-visible { outline: 2px solid var(--brand-green); outline-offset: -2px; }
+.ci-code-note { margin-top: 14px; }
+
+.ci-inputs { margin-top: 56px; max-width: 920px; }
+.ci-inputs h3 { font-size: 1.2rem; margin-bottom: 14px; }
+.ci-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.ci-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.ci-table-wrap th, .ci-table-wrap td { padding: 11px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.ci-table-wrap tbody tr:last-child td { border-bottom: 0; }
+.ci-table-wrap th { font-size: 0.74rem; font-family: var(--k-mono); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--bg-subtle, var(--k-surface)); }
+.ci-table-wrap td:first-child, .ci-table-wrap td:nth-child(2) { white-space: nowrap; }
+.ci-table-wrap td { color: var(--muted); }
+.ci-table-wrap td code { white-space: nowrap; color: var(--ink); }
+
+/* ------------------------------------------------------------------ free */
+
+.ci-free { padding-bottom: 32px; }
+.ci-free-card {
+  display: grid;
+  gap: 24px 56px;
+  padding: 40px;
+  border-radius: 18px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--surface, var(--k-paper)), var(--surface, var(--k-paper))) padding-box,
+    linear-gradient(140deg, var(--brand-green), color-mix(in srgb, var(--brand-green) 15%, var(--line))) border-box;
+  box-shadow: 0 24px 60px -30px rgba(14,122,79,.45);
+}
+@media (min-width: 900px) {
+  .ci-free-card { grid-template-columns: 1.1fr 0.9fr; align-items: start; }
+  .ci-free-card .ci-price, .ci-free-card .btn { grid-column: 2; }
+  .ci-free-card .ci-ticks { grid-column: 2; grid-row: 1; }
+}
+.ci-free-card h2 { margin-bottom: 12px; }
+.ci-free-card .lede { margin-bottom: 0; }
+.ci-ticks { list-style: none; margin: 0; padding: 0; }
+.ci-ticks li { position: relative; padding-left: 28px; margin-bottom: 10px; font-size: 0.95rem; }
+.ci-ticks li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 16px;
+  height: 16px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3L15 6.5' fill='none' stroke='%233ddc97' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;
+}
+.ci-price { margin: 0; font-family: var(--k-display); font-size: 2.6rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+.ci-price small { font-family: var(--k-sans); font-size: 0.9rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.ci-free-card .btn { justify-self: start; }
+
+/* ------------------------------------------------------------------ done-for-you setup */
+
+/* Deliberately quieter than the free card: a dashed edge and no glow, so it reads as an
+   add-on beside the product rather than the product. */
+.ci-setup { padding-top: 32px; }
+.ci-setup-card {
+  padding: 36px 40px;
+  border: 1px dashed var(--border-strong, var(--line));
+  border-radius: 18px;
+  background: var(--bg-subtle, var(--k-surface));
+}
+.ci-setup-card h2 { font-size: clamp(1.5rem, 3.2vw, 2.1rem); margin-bottom: 12px; }
+.ci-setup-card > p:not(.ci-optional):not(.ci-fine) { color: var(--muted); }
+.ci-optional {
+  margin: 0 0 14px;
+  font-family: var(--k-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ci-setup-steps { margin: 20px 0 0; padding-left: 1.3em; max-width: 70ch; }
+.ci-setup-steps li { margin-bottom: 10px; padding-left: 4px; color: var(--muted); }
+.ci-setup-steps li b { color: var(--ink); font-weight: 600; }
+.ci-setup-steps li::marker { font-family: var(--k-mono); font-size: 0.85em; color: var(--accent); }
+
+/* The pilot is not open: the button is disabled and goes nowhere. Its label stays at body
+   contrast so the state is readable, not just greyed out. */
+.ci-inert {
+  margin-top: 8px;
+  background: transparent;
+  border: 1px dashed var(--border-strong, var(--line));
+  color: var(--muted);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.ci-inert:active { transform: none; }
+
+/* ------------------------------------------------------------------ footer heading */
+
+/* The footer column titles are h2 here so the outline does not skip levels; styled like the
+   homepage's h4. */
+.foot-h { margin: 0 0 14px; font-family: var(--k-sans); font-size: 0.8rem; font-weight: 600; color: var(--ink); letter-spacing: 0; line-height: 1.4; }
+
+/* ------------------------------------------------------------------ phones */
+
+@media (max-width: 560px) {
+  .ci-hero .actions { flex-direction: column; align-items: stretch; }
+  .ci-hero .actions .btn { min-height: 50px; }
+  .ci-hero h1 { font-size: clamp(2.2rem, 10.5vw, 3rem); }
+  .ci-facts li { flex-basis: 100%; padding-right: 0; display: flex; align-items: baseline; gap: 12px; }
+  .ci-facts b { display: inline; font-size: 1.3rem; min-width: 4.6em; }
+  .ci-free-card, .ci-setup-card { padding: 28px 22px; }
+  .ci-desc { padding: 20px; }
+  .ci-video-tall { max-width: 280px; }
+  .ci-inert { width: 100%; }
+  .ci-free-card .btn { justify-self: stretch; }
+  /* The inputs table becomes a stack of rows: name, then default, then what it does. */
+  .ci-table-wrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ci-table-wrap table, .ci-table-wrap tbody, .ci-table-wrap tr, .ci-table-wrap td { display: block; }
+  .ci-table-wrap tr { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .ci-table-wrap tbody tr:last-child { border-bottom: 0; }
+  .ci-table-wrap td { padding: 2px 0; border: 0; white-space: normal !important; }
+  .ci-table-wrap td:first-child code { font-weight: 600; }
+  .ci-table-wrap td:nth-child(2)::before { content: "default: "; font-size: 0.82rem; }
+  .ci-table-wrap td code { white-space: normal; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skip { transition: none; }
+}
