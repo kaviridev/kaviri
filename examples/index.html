@@ -19,7 +19,11 @@
   header{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
   .dot{width:26px;height:26px;border-radius:7px;background:var(--brand)}
   header b{font-size:15px;letter-spacing:-.01em}
-  header span{margin-left:auto;font:11px var(--mono);color:var(--mute)}
+  /* A class, not `header span`: that also matched the logo and floated it to the middle. */
+  header .status{margin-left:auto;display:inline-flex;align-items:center;gap:6px;
+    font:600 11px var(--sans);padding:3px 10px 3px 8px;border-radius:999px;
+    background:var(--ok-bg);color:var(--ok)}
+  header .status i{width:6px;height:6px;border-radius:50%;background:currentColor}
   .body{padding:20px}
   label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-bottom:6px}
   .row{display:flex;gap:10px}
@@ -67,7 +71,7 @@
 </head>
 <body>
   <div class="app">
-    <header><span class="dot"></span><b>Parcel</b><span>demo</span></header>
+    <header><span class="dot"></span><b>Parcel</b><span class="status" id="status"><i></i>Live tracking</span></header>
     <div class="body">
       <label for="q">Track a shipment</label>
       <div class="row">
