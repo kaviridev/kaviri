@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>kaviri: sales walkthrough (private, local only)</title>
+<!-- Private sales demo. Local only, not published, not deployed (docs/ is outside site/).
+     Everything it loads is a relative path inside this repo: no network requests. -->
+<style>
+  @font-face { font-family: "Space Grotesk"; src: url("../../site/brand/fonts/space-grotesk.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+  @font-face { font-family: "Inter"; src: url("../../site/brand/fonts/inter.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+
+  :root {
+    --bg: #ffffff; --subtle: #f7f7f5; --ink: #0f0f10; --muted: #5a5a57; --line: #dfdfdb; --strong: #c4c4be;
+    --accent: #0e7a4f; --brand: #3ddc97; --wash: #e3f7ee; --fail: #c43c22; --fail-wash: #fbeae6;
+    --night: #0b0d10; --night-2: #12151a; --night-ink: #e9ecef; --night-muted: #8b939e; --night-line: rgba(255,255,255,.09);
+    --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0b0c; --subtle: #141416; --ink: #f2f2ef; --muted: #a1a1a0; --line: #26262a; --strong: #3a3a3f;
+            --accent: #3ddc97; --wash: #0f2a1f; --fail: #ff6b5e; --fail-wash: #2a1412; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  .private { max-width: none; margin: 0; position: sticky; top: 0; z-index: 10; background: var(--fail); color: #fff; text-align: center; font: 600 .82rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 10px 16px; }
+
+  header.top { padding: 64px 0 32px; border-bottom: 1px solid var(--line); }
+  .eyebrow { font: 500 .72rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin: 0 0 14px; }
+  h1, h2 { font-family: var(--display); letter-spacing: -.03em; line-height: 1.06; margin: 0 0 16px; text-wrap: balance; }
+  h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); }
+  h2 { font-size: clamp(1.7rem, 4vw, 2.5rem); }
+  h3 { font-size: 1.1rem; letter-spacing: -.01em; margin: 0 0 8px; line-height: 1.25; }
+  p { margin: 0 0 14px; max-width: 70ch; }
+  .lede { font-size: 1.15rem; color: var(--muted); }
+  .muted { color: var(--muted); }
+  code { font-family: var(--mono); font-size: .88em; background: var(--subtle); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+
+  nav.toc ol { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 28px 0 0; counter-reset: t; }
+  nav.toc li { counter-increment: t; }
+  nav.toc a { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: .88rem; text-decoration: none; color: var(--muted); }
+  nav.toc a::before { content: counter(t) ". "; font-family: var(--mono); color: var(--accent); }
+  nav.toc a:hover { color: var(--ink); border-color: var(--strong); }
+
+  section { padding: 72px 0; border-bottom: 1px solid var(--line); }
+  .grid2 { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 860px) { .grid2 { grid-template-columns: 1fr 1fr; gap: 32px; } }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 24px; background: var(--bg); min-width: 0; }
+  .card.subtle { background: var(--subtle); }
+
+  /* BEFORE */
+  .label { display: inline-block; font: 600 .68rem var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; margin-bottom: 14px; }
+  .label.bad { background: var(--fail-wash); color: var(--fail); }
+  .label.good { background: var(--wash); color: var(--accent); }
+  .stale { position: relative; border-radius: 10px; overflow: hidden; background: var(--night); color: var(--night-ink); font-size: .85rem; }
+  .stale .bar { display: flex; justify-content: space-between; padding: 8px 12px; background: var(--night-2); border-bottom: 1px solid var(--night-line); font: .72rem var(--mono); color: var(--night-muted); }
+  .stale .screen { padding: 28px 24px; display: grid; gap: 10px; }
+  .stale .row { height: 12px; border-radius: 3px; background: rgba(255,255,255,.12); }
+  .stale .row.w60 { width: 60%; } .stale .row.w80 { width: 80%; } .stale .row.w40 { width: 40%; }
+  .stale .btnmock { width: 120px; height: 28px; border-radius: 6px; background: #5a4fe0; opacity: .8; }
+  .stale .stamp { position: absolute; right: 14px; bottom: 14px; transform: rotate(-6deg); border: 2px solid #ff6b5e; color: #ff8a80; font: 700 .78rem var(--mono); letter-spacing: .08em; padding: 4px 10px; border-radius: 4px; text-transform: uppercase; }
+  .vs { font: .78rem var(--mono); color: var(--muted); margin-top: 10px; }
+  ul.x, ul.tick { list-style: none; padding: 0; margin: 0; }
+  ul.x li, ul.tick li { position: relative; padding-left: 26px; margin-bottom: 9px; }
+  ul.x li::before { content: "×"; position: absolute; left: 4px; top: -1px; color: var(--fail); font-weight: 700; }
+  ul.tick li::before { content: "✓"; position: absolute; left: 3px; top: 0; color: var(--accent); font-weight: 700; }
+  .clock { font-family: var(--display); font-size: 2.4rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; margin: 6px 0 4px; }
+
+  /* AFTER */
+  .flow { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); counter-reset: f; list-style: none; padding: 0; margin: 28px 0; }
+  @media (min-width: 860px) { .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .flow li { counter-increment: f; border: 1px solid var(--line); border-radius: 12px; padding: 20px; background: var(--subtle); }
+  .flow li::before { content: counter(f); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--bg); font: 600 .8rem var(--mono); margin-bottom: 12px; }
+  .flow p { font-size: .94rem; color: var(--muted); margin: 0; }
+  pre { margin: 0; padding: 16px 18px; border-radius: 10px; background: var(--night); color: var(--night-ink); font: .76rem/1.7 var(--mono); overflow-x: auto; white-space: pre; }
+  pre .c { color: #6b7380; }
+  .reel { display: grid; gap: 20px; align-items: start; grid-template-columns: minmax(0, 1fr); margin-top: 28px; }
+  @media (min-width: 860px) { .reel { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr); } }
+  figure { margin: 0; min-width: 0; }
+  video { display: block; width: 100%; height: auto; border-radius: 10px; background: var(--night); box-shadow: 0 20px 50px -24px rgba(0,0,0,.45); }
+  figure.tall { max-width: 320px; justify-self: center; width: 100%; }
+  figcaption { margin-top: 10px; font-size: .86rem; color: var(--muted); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; margin: 28px 0 0; border-top: 1px solid var(--line); }
+  .facts div { padding: 14px 16px 0 0; }
+  .facts b { display: block; font-family: var(--display); font-size: 1.5rem; letter-spacing: -.02em; }
+  .facts span { font-size: .84rem; color: var(--muted); }
+  .shots { display: grid; gap: 20px; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); align-items: start; margin-top: 20px; }
+  .shots img { display: block; width: 100%; height: auto; max-height: 560px; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 10px; }
+
+  /* OFFER */
+  table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  thead th { font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--subtle); }
+  tbody th { font-weight: 600; width: 22%; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 24px; }
+  .hyp { margin-top: 20px; padding: 16px 18px; border: 1px dashed var(--strong); border-radius: 10px; background: var(--subtle); font-size: .92rem; }
+  .hyp b { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--fail); margin-right: 6px; }
+
+  /* TALK TRACK */
+  ol.talk { padding-left: 1.4em; margin: 0; }
+  ol.talk li { margin-bottom: 14px; padding-left: 6px; max-width: 76ch; }
+  ol.talk li::marker { font-family: var(--mono); color: var(--accent); }
+  .say { color: var(--muted); font-style: italic; }
+  dl.obj { margin: 0; display: grid; gap: 14px; }
+  dl.obj div { border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  dl.obj dt { font-weight: 650; margin-bottom: 6px; }
+  dl.obj dt::before { content: "“"; color: var(--accent); }
+  dl.obj dt::after { content: "”"; color: var(--accent); }
+  dl.obj dd { margin: 0; color: var(--muted); max-width: 78ch; }
+
+  footer { padding: 40px 0 72px; font-size: .86rem; color: var(--muted); }
+  footer ul { padding-left: 1.2em; }
+
+  @media (max-width: 600px) { .shots { grid-template-columns: 1fr; } section { padding: 56px 0; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<p class="private" role="note">Private - local only - not published</p>
+
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">kaviri &middot; sales walkthrough</p>
+    <h1>The demo video that re-films itself when your UI changes.</h1>
+    <p class="lede">A 15-minute walkthrough for a prospect call: what a stale demo costs, what the same demo looks like when CI owns it, and what we offer on top of the free tool.</p>
+    <nav class="toc" aria-label="Sections">
+      <ol>
+        <li><a href="#before">Before</a></li>
+        <li><a href="#after">After</a></li>
+        <li><a href="#offer">Free tool vs pilot</a></li>
+        <li><a href="#talk">Talk track</a></li>
+        <li><a href="#objections">Objections</a></li>
+      </ol>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section id="before" aria-labelledby="before-h">
+  <div class="wrap">
+    <p class="eyebrow">1 &middot; Before</p>
+    <h2 id="before-h">The UI changed. The video did not.</h2>
+    <p class="lede">Most landing-page demos were recorded by hand once and quietly drift out of date. Re-recording is a chore nobody schedules, so the video keeps showing a product that no longer exists.</p>
+
+    <div class="grid2">
+      <div class="card">
+        <span class="label bad">Hand-recorded</span>
+        <div class="stale" role="img" aria-label="Illustration: a hand-recorded demo video showing an old version of the interface, stamped out of date.">
+          <div class="bar"><span>landing-page-demo-final-v3.mp4</span><span>recorded months ago</span></div>
+          <div class="screen">
+            <div class="row w40"></div>
+            <div class="row w80"></div>
+            <div class="row w60"></div>
+            <div class="btnmock"></div>
+          </div>
+          <span class="stamp">Out of date</span>
+        </div>
+        <p class="vs">Illustration. Ask the prospect: when was yours recorded, and how many releases ago?</p>
+        <ul class="x">
+          <li>Shows a header, a button or a flow that has since changed</li>
+          <li>One shape only: the vertical cut for social was never made</li>
+          <li>Nobody owns it, so nobody notices it is wrong</li>
+        </ul>
+      </div>
+
+      <div class="card subtle">
+        <span class="label bad">The afternoon it costs</span>
+        <p class="clock">~1 afternoon</p>
+        <p class="muted">per re-record, every time the UI moves. The steps people describe:</p>
+        <ul class="x">
+          <li>Find a quiet room and a clean browser profile</li>
+          <li>Seed believable demo data, again</li>
+          <li>Do the fourth take of the same mouse path</li>
+          <li>Add the zooms by hand in an editor</li>
+          <li>Export, then re-upload to the site, the README and the socials</li>
+        </ul>
+        <p class="vs">The afternoon figure is the prospect's own estimate to confirm on the call, not a measured number.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="after" aria-labelledby="after-h">
+  <div class="wrap">
+    <p class="eyebrow">2 &middot; After</p>
+    <h2 id="after-h">The script lives in the repo. CI films the take.</h2>
+    <p class="lede">kaviri is a recording browser. The demo is a short JSONL script next to the code, and the GitHub Action films it again whenever the interface changes.</p>
+
+    <ol class="flow">
+      <li><h3>Script in the repo</h3><p>A few dozen lines of ops: navigate, type, click, wait, say. The camera moves are derived from them.</p></li>
+      <li><h3>UI change in a PR</h3><p>The workflow runs on the pull request, or on push with a <code>paths:</code> filter. Nobody touches the script.</p></li>
+      <li><h3>Fresh take, checked</h3><p>The action records and uploads the MP4. Two short checks fail the job if the take filmed nothing. <code>comment: true</code> posts a GIF preview on the PR.</p></li>
+    </ol>
+
+    <div class="grid2">
+      <div>
+        <h3>The script (excerpt of the take below)</h3>
+<pre><span class="c"># demos/2026-12-10/take.jsonl, 26 ops in all</span>
+{"op":"navigate","url":"http://127.0.0.1:8099/"}
+{"op":"wait","selector":"#q","timeout_ms":30000}
+{"op":"start_recording"}
+{"op":"say","text":"This is Parcel. Tracking a shipment takes one field."}
+{"op":"type","selector":"#q","text":"14 Rue Lafayette, Paris","typewriter_ms":60}
+{"op":"click","selector":"#go"}
+{"op":"wait","selector":"li","timeout_ms":15000}
+{"op":"hover","selector":"#status","ms":900}
+{"op":"wait","ms":1800}
+{"op":"stop_recording"}</pre>
+      </div>
+      <div>
+        <h3>The workflow step</h3>
+<pre>- uses: kaviridev/kaviri@v1
+  with:
+    script: demos/checkout.jsonl
+    out: checkout.mp4
+    preset: readme</pre>
+        <p class="muted" style="margin-top:12px;font-size:.9rem">Same snippet as <code>docs/ci.md</code>. Add <code>comment: true</code> for the PR preview, and <code>voice</code> / <code>captions</code> for narration.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:40px">The fresh take: wide and vertical from one script</h3>
+    <div class="reel">
+      <figure>
+        <video controls muted playsinline preload="metadata" poster="../../site/ci/kaviri-wide.jpg" aria-describedby="take-desc">
+          <source src="../../demos/2026-12-10/kaviri-wide.mp4" type="video/mp4">
+          <track kind="captions" src="../../demos/2026-12-10/kaviri-wide.vtt" srclang="en" label="English" default>
+        </video>
+        <figcaption><b>Wide, 16:9</b>, <code>preset: landscape</code>. 36.2 s, 1920&times;1080, narrated.</figcaption>
+      </figure>
+      <figure class="tall">
+        <video controls muted playsinline preload="metadata" poster="../../site/ci/kaviri-vertical.jpg" aria-describedby="take-desc">
+          <source src="../../demos/2026-12-10/kaviri-vertical.mp4" type="video/mp4">
+          <track kind="captions" src="../../demos/2026-12-10/kaviri-vertical.vtt" srclang="en" label="English" default>
+        </video>
+        <figcaption><b>Vertical, 9:16</b>, <code>preset: tiktok</code>. 36.3 s, 1080&times;1920.</figcaption>
+      </figure>
+    </div>
+    <p id="take-desc" class="muted" style="margin-top:18px;font-size:.92rem">What happens: a shipment tracker called Parcel opens; a narrator says the demo was recorded from a script; an address is typed and Track is clicked; the shipment appears as In transit; the camera moves to the new Live tracking chip in the header, the part of the UI that changed. Captions follow the narration. Both videos start muted; unmute for the voice.</p>
+
+    <div class="facts">
+      <div><b>36 s</b><span>each take</span></div>
+      <div><b>1 script</b><span>two shapes</span></div>
+      <div><b>2 / 2</b><span>checks passed per take</span></div>
+      <div><b>0</b><span>editing passes</span></div>
+    </div>
+    <p class="vs">Filmed 10 December 2026 on a local machine through the action's own install and record steps, not on a hosted runner. First-to-last PSNR 26.1 dB and 24.8 dB, under the 50 dB limit. Details in <code>demos/2026-12-10/PROOF.md</code>.</p>
+
+    <h3 style="margin-top:40px">The product page (draft, not published)</h3>
+    <div class="shots">
+      <img src="screens/ci-desktop.png" alt="Draft kaviri CI product page at desktop width: headline, the wide and vertical takes, the three-step re-record flow, install snippets, the free tool and the separate setup pilot.">
+      <img src="screens/ci-mobile.png" alt="The same draft page at phone width, single column.">
+    </div>
+  </div>
+</section>
+
+<section id="offer" aria-labelledby="offer-h">
+  <div class="wrap">
+    <p class="eyebrow">3 &middot; Free tool vs pilot</p>
+    <h2 id="offer-h">The tool is free. The setup is optional.</h2>
+    <p class="lede">Lead with the free tool. Offer the pilot only if they would rather not spend their own week on it.</p>
+
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th scope="col"></th><th scope="col">kaviri, open source</th><th scope="col">Done-for-you setup (pilot)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Price</th><td>$0. Apache 2.0, local and self-hosted, forever</td><td>$750, one-time</td></tr>
+          <tr><th scope="row">What you get</th><td>The recorder, the GitHub Action, MCP server, narration and captions</td><td>We write the first scripts, wire the Action and checks into their CI, and hand it over</td></tr>
+          <tr><th scope="row">Who runs it</th><td>Them, on their laptop or their CI</td><td>Them, after hand-over. Nothing runs on our side</td></tr>
+          <tr><th scope="row">Recurring</th><td>Nothing</td><td>Nothing. Not a subscription, no hosting included</td></tr>
+          <tr><th scope="row">Hosted service</th><td colspan="2">Not available yet. Do not sell it or promise a date.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hyp"><b>Hypothesis</b>The $750 one-time pilot is not validated. There is no checkout, form or booking link, and the page's button is disabled on purpose. On a call, ask whether they would pay for it and what it would have to include; do not take payment.</p>
+  </div>
+</section>
+
+<section id="talk" aria-labelledby="talk-h">
+  <div class="wrap">
+    <p class="eyebrow">4 &middot; Talk track</p>
+    <h2 id="talk-h">For the call</h2>
+    <ol class="talk">
+      <li><b>Open with their demo, not ours.</b> <span class="say">"When was the video on your landing page recorded? Does it still match the product?"</span></li>
+      <li><b>Name the cost.</b> Re-recording is an afternoon each time, so it does not happen, so the video drifts. Let them put their own number on it.</li>
+      <li><b>Show the after.</b> Play the wide take with sound, then the vertical one. Point out that both came from the same script and nobody edited either.</li>
+      <li><b>Show the script and the YAML.</b> The take is a short file in the repo; the workflow step is five lines. CI re-films it on the PR that changes the UI.</li>
+      <li><b>Mention the safety net.</b> A take that filmed nothing (blank page, dead server, spinner) fails the job via the first-to-last frame check, instead of shipping a broken video.</li>
+      <li><b>Make the free tool the default.</b> Apache 2.0, no account. Most teams can set it up themselves from the CI guide.</li>
+      <li><b>Only then, the pilot.</b> <span class="say">"If you would rather we wrote the first scripts and wired it in, we are testing a one-time $750 setup. Would that be useful?"</span> Listen; do not close.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="objections" aria-labelledby="obj-h">
+  <div class="wrap">
+    <p class="eyebrow">5 &middot; Objections</p>
+    <h2 id="obj-h">What they will push back on</h2>
+    <dl class="obj">
+      <div>
+        <dt>We would still have to write and maintain the scripts.</dt>
+        <dd>A take is a few dozen JSONL lines, and it only changes when the flow changes, not when the styling does. An agent can write it through <code>kaviri mcp</code>. Writing the first ones is exactly what the pilot covers.</dd>
+      </div>
+      <div>
+        <dt>Our app needs a login and real-looking data.</dt>
+        <dd>The script drives a real browser, so it can log in through the UI like a user, against a seeded local build or staging server that the workflow starts before recording. kaviri does not start the app; the workflow does.</dd>
+      </div>
+      <div>
+        <dt>It will burn CI minutes.</dt>
+        <dd>Only on PRs or pushes that touch UI paths, thanks to the <code>paths:</code> filter. Locally, the 36 s take above took about 3.5 to 4 minutes of wall time at <code>--scale 2 --slowmo 4</code> on a heavily loaded machine; a hosted runner's time is unmeasured, so do not quote one.</dd>
+      </div>
+      <div>
+        <dt>Why pay $750 if the tool is free?</dt>
+        <dd>They do not have to, and we should say so. The pilot buys back their time for the first setup; everything stays in their repo and runs without us afterwards.</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b>Before you share your screen</b></p>
+    <ul>
+      <li>This file is private and local. It is not deployed (<code>docs/</code> is outside <code>site/</code>) and it links to no form, payment or email address.</li>
+      <li>The take was filmed locally, not on hosted CI. Hosted service: not available yet.</li>
+      <li>The videos load from <code>demos/2026-12-10/</code>, which is not committed (MP4s are gitignored). Captions only load when served over http, not from <code>file://</code>.</li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>
