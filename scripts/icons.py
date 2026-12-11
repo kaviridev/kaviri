@@ -29,22 +29,27 @@ def tile(top, bottom, glow="#fff", glow_a=".35"):
 ICONS = {}
 
 # ---------------------------------------------------------------- files: a folder
-d, b = tile("#f7f9fc", "#d5dde8")
-ICONS["files"] = ("<defs>" + d
-    + lg("fb", (0, "#3b8ee6"), (1, "#1d64c8"))
-    + lg("ff", (0, "#7cc4ff"), (.55, "#4aa3f5"), (1, "#2f84e6"))
-    + lg("pp", (0, "#ffffff"), (1, "#e9eef4"))
-    + "</defs>" + b
-    + '<g filter="url(#IDsh)" transform="translate(50 53) scale(1.13) translate(-50 -53)">'
-    # back panel with its tab
-    '<path d="M16 30a5 5 0 0 1 5-5h20.5a5 5 0 0 1 3.9 1.9l3.2 4a3 3 0 0 0 2.4 1.1H79a5 5 0 0 1 5 5V75a5 5 0 0 1-5 5H21a5 5 0 0 1-5-5z" fill="url(#IDfb)"/>'
-    # a sheet of paper inside
-    '<path d="M22 36h56a2 2 0 0 1 2 2v14H20V38a2 2 0 0 1 2-2z" fill="url(#IDpp)"/>'
-    '<path d="M22 36h56" stroke="#fff" stroke-opacity=".9" stroke-width=".8"/>'
-    # front panel, a touch lower so the folder has depth
-    '<path d="M15 45a5 5 0 0 1 5-5h60a5 5 0 0 1 5 5v30a6 6 0 0 1-6 6H21a6 6 0 0 1-6-6z" fill="url(#IDff)"/>'
-    '<path d="M20 40.6h60a4.4 4.4 0 0 1 4.4 4.4" fill="none" stroke="#c9e8ff" stroke-width="1.2" stroke-linecap="round"/>'
-    '<path d="M15.5 74a6 6 0 0 0 5.5 6.4h58a6 6 0 0 0 5.5-6.4" fill="none" stroke="#1a5bb8" stroke-opacity=".45" stroke-width="1"/>'
+# A folder is never on a tile: macOS draws folders as the bare shape, standing on the dock
+# the way the Trash does. So this one fills the canvas and is listed in BARE, which tells
+# the caller to skip the tile's clip and rim. A soft blue back with its tab, a lighter
+# front panel that sits a little in front of it, a bright lip along the front's top edge.
+ICONS["files"] = ("<defs>"
+    + lg("fb", (0, "#56b0f2"), (1, "#3a92e0"))
+    + lg("ff", (0, "#a9dcff"), (.12, "#8fd0fd"), (1, "#62b5f4"))
+    + lg("fs", (0, "#000", ".18"), (1, "#000", "0"))
+    + lg("fe", (0, "#000", "0"), (1, "#1f6fc2", ".35"))
+    + "</defs>"
+    + '<g filter="url(#IDsh)">'
+    # back panel and its tab, one shape
+    '<path d="M6 21.5a5.5 5.5 0 0 1 5.5-5.5h22.6a5.5 5.5 0 0 1 4.3 2.1l2.7 3.4a3.3 3.3 0 0 0 2.6 1.3h44.8A5.5 5.5 0 0 1 94 28.3V80a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" fill="url(#IDfb)"/>'
+    # the shadow the front panel casts on the back
+    '<path d="M6 30h88v6H6z" fill="url(#IDfs)"/>'
+    # front panel
+    '<path d="M6 34.5a5 5 0 0 1 5-5h78a5 5 0 0 1 5 5V80a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" fill="url(#IDff)"/>'
+    '<path d="M6 60h88v20a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" fill="url(#IDfe)"/>'
+    # the lip: a bright line along the front's top edge
+    '<path d="M11 30.2h78a4.4 4.4 0 0 1 4.3 3.5" fill="none" stroke="#e4f4ff" stroke-width="1.1" stroke-linecap="round"/>'
+    '<path d="M6.7 33.7A4.4 4.4 0 0 1 11 30.2" fill="none" stroke="#e4f4ff" stroke-width="1.1" stroke-linecap="round" stroke-opacity=".8"/>'
     "</g>")
 
 # ---------------------------------------------------------------- browser: a glossy globe
@@ -275,6 +280,10 @@ HEAD = '''//! The built-in icons, drawn as small illustrations in the idiom of a
 pub const ART: &[(&str, &str)] = &[
 '''
 TAIL = '''];
+
+/// Icons drawn as a bare shape rather than on a tile: the caller skips the tile's clip
+/// and rim and draws them to fill the canvas, the way the system draws a folder.
+pub const BARE: &[&str] = &["files"];
 
 pub fn art(name: &str) -> Option<&'static str> {
     ART.iter().find(|a| a.0 == name).map(|a| a.1)

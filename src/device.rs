@@ -1613,6 +1613,14 @@ fn art_tile(name: &str, uid: &str, mac: bool) -> Option<String> {
             .into()
     };
     // The macOS grid: the body is about 81% of the canvas, a touch high.
+    if crate::icons::BARE.contains(&name) {
+        // A shape of its own, like the system's folders: no tile, no rim, the full canvas
+        // less a margin for the shadow, and the same tight-plus-soft shadow as a tile.
+        let (t, sc) = if mac { (5.0, 0.54) } else { (3.0, 0.58) };
+        return Some(format!(
+            r##"<svg viewBox="0 0 64 64" width="100%" height="100%" style="overflow:visible;display:block"><defs><filter id="{id}sh" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy=".6" stdDeviation=".6" flood-color="#000" flood-opacity=".28"/><feDropShadow dx="0" dy="2.4" stdDeviation="2.4" flood-color="#000" flood-opacity=".2"/></filter><filter id="{id}sl" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy=".8" stdDeviation=".7" flood-color="#000" flood-opacity=".3"/></filter></defs><g transform="translate({t} {t}) scale({sc})">{body}</g></svg>"##
+        ));
+    }
     let (tx, ty, sc) = if mac {
         (6.0, 5.0, 0.52)
     } else {
