@@ -1596,8 +1596,12 @@ fn dock_tile(item: &DockItem, px: f64, uid: &str, look: Look) -> String {
 }
 
 /// A built-in icon's illustration on its tile: clipped to a squircle inset
-/// in the canvas on macOS, a rounded square filling it elsewhere, with the
-/// tile's own shadow and a faint top light.
+/// in the canvas on macOS, a rounded square filling it elsewhere.
+///
+/// The finish is what makes a tile read as a macOS icon rather than a flat
+/// badge: a rim lit along the top and darkened along the bottom, drawn inside
+/// the clip so only its inner half shows, and two shadows, a tight one where
+/// the tile meets the dock and a wide soft one under it.
 fn art_tile(name: &str, uid: &str, mac: bool) -> Option<String> {
     let art = crate::icons::art(name)?;
     let id = format!("a{uid}{name}");
@@ -1609,13 +1613,21 @@ fn art_tile(name: &str, uid: &str, mac: bool) -> Option<String> {
             .into()
     };
     // The macOS grid: the body is about 81% of the canvas, a touch high.
+    if crate::icons::BARE.contains(&name) {
+        // A shape of its own, like the system's folders: no tile, no rim, the full canvas
+        // less a margin for the shadow, and the same tight-plus-soft shadow as a tile.
+        let (t, sc) = if mac { (5.0, 0.54) } else { (3.0, 0.58) };
+        return Some(format!(
+            r##"<svg viewBox="0 0 64 64" width="100%" height="100%" style="overflow:visible;display:block"><defs><filter id="{id}sh" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy=".6" stdDeviation=".6" flood-color="#000" flood-opacity=".28"/><feDropShadow dx="0" dy="2.4" stdDeviation="2.4" flood-color="#000" flood-opacity=".2"/></filter><filter id="{id}sl" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy=".8" stdDeviation=".7" flood-color="#000" flood-opacity=".3"/></filter></defs><g transform="translate({t} {t}) scale({sc})">{body}</g></svg>"##
+        ));
+    }
     let (tx, ty, sc) = if mac {
         (6.0, 5.0, 0.52)
     } else {
         (2.0, 2.0, 0.6)
     };
     Some(format!(
-        r##"<svg viewBox="0 0 64 64" width="100%" height="100%" style="overflow:visible;display:block"><defs><clipPath id="{id}c"><path d="{clip}"/></clipPath><filter id="{id}sh" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="1.8" stdDeviation="1.8" flood-color="#000" flood-opacity=".22"/></filter><filter id="{id}t" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="2.2" stdDeviation="2.2" flood-color="#000" flood-opacity=".3"/></filter><linearGradient id="{id}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><g transform="translate({tx} {ty}) scale({sc})"><g filter="url(#{id}t)"><g clip-path="url(#{id}c)">{body}<rect width="100" height="100" fill="url(#{id}l)"/></g></g><path d="{clip}" fill="none" stroke="#000" stroke-opacity=".1" stroke-width="1"/></g></svg>"##
+        r##"<svg viewBox="0 0 64 64" width="100%" height="100%" style="overflow:visible;display:block"><defs><clipPath id="{id}c"><path d="{clip}"/></clipPath><filter id="{id}sh" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="2.2" stdDeviation="2" flood-color="#000" flood-opacity=".28"/></filter><filter id="{id}sl" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy=".8" stdDeviation=".7" flood-color="#000" flood-opacity=".3"/></filter><filter id="{id}t" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy=".6" stdDeviation=".6" flood-color="#000" flood-opacity=".28"/><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".2"/></filter><linearGradient id="{id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".22" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs><g transform="translate({tx} {ty}) scale({sc})"><g filter="url(#{id}t)"><g clip-path="url(#{id}c)">{body}<path d="{clip}" fill="none" stroke="url(#{id}r)" stroke-width="2.4"/></g></g><path d="{clip}" fill="none" stroke="#000" stroke-opacity=".12" stroke-width=".6"/></g></svg>"##
     ))
 }
 
