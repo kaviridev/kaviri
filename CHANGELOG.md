@@ -189,6 +189,19 @@ dated `[0.1.0]` heading, when the tag is cut.
 
 ### Fixed
 
+- The drawn cursor and the page disagreed about where the mouse was. The soft
+  pointer's position was a spring in the page chasing the real mouse, and a spring
+  chasing a moving point trails it, so a hover lit its target up while the drawn tip
+  was still 80 to 220 CSS px short of it (more under --slowmo). A click moved the real mouse only when it
+  pressed, so the target's hover showed 400ms after the drawn pointer had arrived and
+  stopped, and nothing the pointer crossed on the way reacted at all. Both now glide
+  the real mouse every frame or so along an eased path (a click's path has the shape
+  the spring had), and the page places the drawn pointer from inside each trusted
+  mousemove and draws the press from inside the mousedown, so the hover, the press
+  and the page's reaction are painted in the same frame. The same holds under
+  `--slowmo`, `--scale 2`, the camera zoom and a target scrolled into view;
+  `tests/cursor_sync.rs` films a fixture page and checks it frame by frame. No op or
+  flag changed. `--cursor-style classic` loses its CSS glide for the same reason.
 - Every take the GitHub Action filmed was silent. The action had no way to pass
   `--tts`, `--voice`, `--captions` or `--music`, and never installed Piper, so a
   script with a `say` op failed on a fresh runner with `Piper is not installed`
