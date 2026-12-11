@@ -1,0 +1,63 @@
+<!doctype html>
+<!--
+  The page tests/cursor_sync.rs films to check that the drawn cursor and the real pointer
+  agree. Every target changes colour on the event itself, with no transition, so the frame
+  the page reacted on can be read straight off the video:
+
+    idle blue, mouseenter green, mousedown red, mouseup yellow, mouseleave back to blue.
+
+  Nothing on the page is darker than the cursor's body, so the cursor can be found by its
+  dark pixels alone. The strip along the bottom is a frame marker: the number of animation
+  frames the page has painted, in binary, so a frame of the video can be matched to the page
+  frame it shows. #far sits below the fold, so a click on it has to scroll first.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>cursor sync fixture</title>
+<style>
+  html, body { margin: 0; background: #e6e6e6; height: 2400px; font: 16px sans-serif; }
+  .t { position: absolute; width: 220px; height: 140px; background: #2050ff; }
+  .t[data-s="enter"] { background: #00c040; }
+  .t[data-s="down"] { background: #ff2020; }
+  .t[data-s="up"] { background: #ffd000; }
+  #a { left: 300px; top: 120px; }
+  #b { left: 700px; top: 120px; }
+  #c { left: 480px; top: 360px; }
+  #far { left: 160px; top: 1700px; }
+  #marker { position: fixed; left: 8px; bottom: 8px; display: flex; gap: 2px; }
+  #marker i { width: 10px; height: 10px; background: #fff; }
+  #marker i.on { background: #ff00ff; }
+</style>
+</head>
+<body>
+<div class="t" id="a"></div>
+<div class="t" id="b"></div>
+<div class="t" id="c"></div>
+<div class="t" id="far"></div>
+<div id="marker"></div>
+<script>
+  window.__events = [];
+  for (const el of document.querySelectorAll('.t')) {
+    const on = (type, s) => el.addEventListener(type, (e) => {
+      el.dataset.s = s;
+      __events.push({ id: el.id, type, t: performance.now(), x: e.clientX, y: e.clientY });
+    });
+    on('mouseenter', 'enter');
+    on('mousedown', 'down');
+    on('mouseup', 'up');
+    on('mouseleave', '');
+  }
+  const bits = [];
+  const marker = document.getElementById('marker');
+  for (let i = 0; i < 12; i++) bits.push(marker.appendChild(document.createElement('i')));
+  let n = 0;
+  const tick = () => {
+    n++;
+    bits.forEach((b, i) => b.classList.toggle('on', !!((n >> (11 - i)) & 1)));
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+</script>
+</body>
+</html>

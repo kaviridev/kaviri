@@ -1,0 +1,12 @@
+{"op":"navigate","url":"tests/fixtures/cursor-sync.html"}
+{"op":"wait","selector":"#c"}
+{"op":"start_recording"}
+{"op":"hover","x":120,"y":200,"ms":0}
+{"op":"wait","ms":600}
+{"op":"hover","selector":"#b","ms":700}
+{"op":"wait","ms":700}
+{"op":"click","selector":"#c"}
+{"op":"wait","ms":900}
+{"op":"click","selector":"#far"}
+{"op":"wait","ms":1800}
+{"op":"stop_recording"}

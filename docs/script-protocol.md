@@ -268,10 +268,14 @@ One of the two is required: `click needs selector or x/y`.
    clicked. A hidden or zero-size element has a box of all zeros, and dispatching to its centre
    is a real click on whatever sits in the viewport's top-left corner, reported as a success.
 
-4. The drawn pointer glides to the target over 500ms (the CSS transition on the injected
-   cursor). **The 500ms happens whether or not the cursor is drawn**, because the pause before a
-   click is part of the pacing the zoom is cut against.
-5. The mark is emitted, then the mouse events, then 250ms of settle.
+4. The mouse glides to the target over 500ms, the real one and the drawn one together: the
+   page gets a mousemove every frame or so along the way, and the drawn pointer is placed from
+   inside each of those events, so anything the pointer crosses (the target included) shows its
+   hover on the frame the drawn tip reaches it. **The 500ms happens whether or not the cursor is
+   drawn**, because the pause before a click is part of the pacing the zoom is cut against. A
+   phone's tap indicator does not travel: it appears at the target.
+5. The mark is emitted, then the mouse events, then 250ms of settle. The drawn press starts in
+   the page's own mousedown, so it is on the same frame as whatever the page does on the click.
 
 The mark is emitted *before* the click is dispatched, so the zoom is already arriving when the
 thing happens rather than chasing it.
