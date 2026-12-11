@@ -18,6 +18,7 @@ mod inspect;
 mod mcp;
 mod motion;
 mod ops;
+mod popup;
 mod soundtrack;
 mod tts;
 mod zoom;
@@ -107,6 +108,12 @@ OPTIONS:
                       its motion and presses in on a click, the default) or
                       classic (the macOS pointer with a blue click ring)
   --chromium <path>   browser binary (default: autodetect / $KAVIRI_CHROMIUM)
+  --extension <dir>   load an unpacked Chrome extension (the folder that holds
+                      manifest.json) into the browser that films the take.
+                      Repeat for more than one. Without it no extensions run.
+                      Default: $KAVIRI_EXTENSIONS, a PATH-style list of folders.
+                      Use Chromium or Chrome for Testing: branded Google
+                      Chrome 137+ may refuse to load extensions this way
   --spool-dir <path>  where captured frames are spooled (default: a private
                       directory under $TMPDIR)
   --max-spool-bytes <n>
@@ -278,6 +285,8 @@ struct Args {
     loop_tail: f64,
     cursor: CursorCfg,
     chromium: Option<String>,
+    /// Unpacked extensions to load, already checked and absolute.
+    extensions: Vec<PathBuf>,
     keep_temp: bool,
     audio: bool,
     spool_dir: Option<PathBuf>,
@@ -411,6 +420,7 @@ fn parse_argv_from<I: Iterator<Item = String>>(mut argv: I) -> Result<Parsed, St
     let mut smooth = "auto".to_string();
     let mut cursor = "auto".to_string();
     let mut cursor_scale = DEFAULT_CURSOR_SCALE;
+    let mut extensions_flagged = false;
     let mut cursor_style = "soft".to_string();
     let mut frame: Option<String> = None;
     let mut frame_style: Option<String> = None;
@@ -452,6 +462,7 @@ fn parse_argv_from<I: Iterator<Item = String>>(mut argv: I) -> Result<Parsed, St
         loop_tail: 0.0,
         cursor: CursorCfg::default(),
         chromium: None,
+        extensions: Vec::new(),
         keep_temp: false,
         audio: false,
         spool_dir: None,
@@ -555,6 +566,11 @@ fn parse_argv_from<I: Iterator<Item = String>>(mut argv: I) -> Result<Parsed, St
                 cursor_scale = ratio("--cursor-scale", &val("--cursor-scale")?, 0.2, 8.0)?
             }
             "--chromium" => a.chromium = Some(val("--chromium")?),
+            "--extension" => {
+                let raw = val("--extension")?;
+                a.extensions.push(cdp::resolve_extension(&raw)?);
+                extensions_flagged = true;
+            }
             "--spool-dir" => a.spool_dir = Some(PathBuf::from(val("--spool-dir")?)),
             "--max-spool-bytes" => {
                 a.max_spool_bytes = Some(positive_u64(
@@ -638,6 +654,16 @@ fn parse_argv_from<I: Iterator<Item = String>>(mut argv: I) -> Result<Parsed, St
     }
     a.smooth = zoom::Smooth::parse(&smooth)?;
     a.cursor = CursorCfg::parse(&cursor, cursor_scale)?.with_style(&cursor_style)?;
+    // The flag wins outright rather than adding to the variable, so a command line can
+    // always say exactly which extensions run.
+    if !extensions_flagged {
+        if let Some(list) = env::var_os("EXTENSIONS") {
+            for dir in std::env::split_paths(&list).filter(|p| !p.as_os_str().is_empty()) {
+                a.extensions
+                    .push(cdp::resolve_extension(&dir.to_string_lossy())?);
+            }
+        }
+    }
     Ok(Parsed::Run(Box::new(a)))
 }
 
@@ -895,6 +921,7 @@ fn run_record(a: &Args) -> Result<(), String> {
         a.keep_temp,
         a.cursor,
         a.audio,
+        &a.extensions,
     )?;
     s.out_path = Some(a.out.clone());
     s.sound = a.sound.clone();
@@ -1271,6 +1298,7 @@ fn launch_session(a: &Args) -> Result<Session, String> {
         a.keep_temp,
         a.cursor,
         a.audio,
+        &a.extensions,
     )?;
     sess.out_path = Some(a.out.clone());
     sess.sound = a.sound.clone();

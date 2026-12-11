@@ -638,6 +638,16 @@ pub struct Cdp {
     child: Child,
     next_id: u64,
     session_id: String,
+    /// The tab being filmed, so tabs anything else opens can be told apart from it.
+    target_id: String,
+    /// Extensions were loaded, so other tabs may appear; see `reclaim_window`.
+    extensions_loaded: bool,
+    /// The unpacked extensions loaded, for `popup` to find one by name.
+    pub extensions: Vec<PathBuf>,
+    /// The capture scale, so a mirrored popup is as sharp as the page around it.
+    scale: f64,
+    /// An extension popup open and mirrored into the page; see `crate::popup`.
+    pub popup: Option<crate::popup::Mirror>,
     responses: HashMap<u64, Value>,
     ack_ids: HashSet<u64>,
     events: VecDeque<(String, Value)>,
@@ -721,6 +731,76 @@ fn http_get(port: u16, path: &str) -> std::io::Result<String> {
     }
 }
 
+/// The flags that decide which extensions the browser runs.
+///
+/// None asked for is the default and keeps every take free of whatever a profile
+/// might pick up: `--disable-extensions`. Asked for, the browser loads exactly those
+/// unpacked directories and no others.
+///
+/// `DisableLoadExtensionCommandLineSwitch` is in the feature list because branded
+/// Google Chrome 137 and later ignores `--load-extension` unless that feature is off.
+/// Chromium and Chrome for Testing never ignored it, so for them it changes nothing.
+///
+/// `Prerender2` is off either way; see the comment on the launch flags. It shares the
+/// one `--disable-features` flag because Chromium honours only the last one given.
+pub fn extension_args(extensions: &[PathBuf]) -> Vec<String> {
+    if extensions.is_empty() {
+        return vec![
+            "--disable-extensions".into(),
+            "--disable-features=Prerender2".into(),
+        ];
+    }
+    let list = extensions
+        .iter()
+        .map(|p| p.display().to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    vec![
+        format!("--load-extension={list}"),
+        format!("--disable-extensions-except={list}"),
+        "--disable-features=Prerender2,DisableLoadExtensionCommandLineSwitch".into(),
+    ]
+}
+
+/// Check that `raw` names an unpacked extension and return its absolute path.
+///
+/// The browser is quiet about an extension it cannot load: the take just comes out
+/// without it, which looks the same as an extension that did nothing. So the checks
+/// a browser would make silently are made here, loudly, before it launches.
+pub fn resolve_extension(raw: &str) -> Result<PathBuf, String> {
+    let path = PathBuf::from(raw);
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("crx") || e.eq_ignore_ascii_case("zip"))
+    {
+        return Err(format!(
+            "--extension {raw}: packed extensions cannot be loaded from the command line; \
+             unzip it and pass the directory that holds manifest.json"
+        ));
+    }
+    let dir = std::fs::canonicalize(&path).map_err(|e| format!("--extension {raw}: {e}"))?;
+    if !dir.is_dir() {
+        return Err(format!(
+            "--extension {raw}: not a directory; pass the unpacked extension's folder"
+        ));
+    }
+    if !dir.join("manifest.json").is_file() {
+        return Err(format!(
+            "--extension {raw}: no manifest.json in {}; pass the folder that holds it",
+            dir.display()
+        ));
+    }
+    // The browser splits its extension list on commas, so a comma in a path would load
+    // two halves of nothing.
+    if dir.to_string_lossy().contains(',') {
+        return Err(format!(
+            "--extension {raw}: the path contains a comma, which the browser cannot take; \
+             move or link the extension somewhere without one"
+        ));
+    }
+    Ok(dir)
+}
+
 fn find_chromium(explicit: Option<&str>) -> Result<String, String> {
     if let Some(p) = explicit {
         return Ok(p.to_string());
@@ -779,6 +859,7 @@ impl Cdp {
         css_h: u32,
         scale: f64,
         audio: bool,
+        extensions: &[PathBuf],
     ) -> Result<Cdp, String> {
         let bin = find_chromium(chromium)?;
         let dev_w = (css_w as f64 * scale).round() as u32;
@@ -801,7 +882,6 @@ impl Cdp {
             &format!("--force-device-scale-factor={scale}"),
             "--no-first-run",
             "--no-default-browser-check",
-            "--disable-extensions",
             /*
              * Software rasterisation, and it is the reason a take is choppy.
              *
@@ -836,10 +916,10 @@ impl Cdp {
              * old page while the browser moves on, with a 30s CDP stall at the
              * swap. One page, one target, for the whole recording.
              */
-            "--disable-features=Prerender2",
             "--mute-audio",
             "--force-color-profile=srgb",
         ])
+        .args(extension_args(extensions))
         // Extra flags for the machine this is running on, not for kaviri to decide.
         // CI is the reason this exists: Chromium's sandbox cannot start inside most
         // containers, so a runner needs --no-sandbox. That is a real reduction in
@@ -939,6 +1019,11 @@ impl Cdp {
             child,
             next_id: 1,
             session_id: String::new(),
+            target_id: String::new(),
+            extensions_loaded: !extensions.is_empty(),
+            extensions: extensions.to_vec(),
+            scale,
+            popup: None,
             responses: HashMap::new(),
             ack_ids: HashSet::new(),
             events: VecDeque::new(),
@@ -971,6 +1056,7 @@ impl Cdp {
             json!({"targetId": target_id, "flatten": true}),
             None,
         )?;
+        cdp.target_id = target_id.clone();
         cdp.session_id = attach["sessionId"]
             .as_str()
             .ok_or("no sessionId")?
@@ -983,6 +1069,220 @@ impl Cdp {
             json!({"width": css_w, "height": css_h, "deviceScaleFactor": scale, "mobile": false}),
         )?;
         Ok(cdp)
+    }
+
+    /// Open an extension's popup page in a window of its own, size it as Chrome sizes a
+    /// popup, and mirror it into the filmed page. Returns the overlay's box in the page.
+    pub fn open_popup(&mut self, url: &str) -> Result<(f64, f64, f64, f64), String> {
+        self.close_popup()?;
+        /*
+         * A background tab in the filmed window. Not a window of its own: a popup asks
+         * for "the active tab in the current window" to know which site it is about, and
+         * in a window of its own that is the popup itself. In the background, so the
+         * filmed tab stays the front one and keeps painting (see `reclaim_window`).
+         */
+        let t = self.send_raw(
+            "Target.createTarget",
+            json!({ "url": "about:blank", "background": true }),
+            None,
+        )?;
+        let target_id = t["targetId"].as_str().ok_or("no targetId")?.to_string();
+        let a = self.send_raw(
+            "Target.attachToTarget",
+            json!({ "targetId": target_id, "flatten": true }),
+            None,
+        )?;
+        let sid = a["sessionId"].as_str().ok_or("no sessionId")?.to_string();
+        self.popup = Some(crate::popup::Mirror {
+            target_id,
+            session_id: sid.clone(),
+            w: 25.0,
+            h: 25.0,
+            last: None,
+            shown: 0,
+        });
+        let s = Some(sid.as_str());
+        self.send_raw("Page.enable", json!({}), s)?;
+        self.send_raw(
+            "Emulation.setDeviceMetricsOverride",
+            json!({ "width": 25, "height": 25, "deviceScaleFactor": self.scale, "mobile": false }),
+            s,
+        )?;
+        let nav = self.send_raw("Page.navigate", json!({ "url": url }), s)?;
+        if let Some(err) = nav["errorText"].as_str() {
+            self.close_popup()?;
+            return Err(format!("popup: {url} did not load: {err}"));
+        }
+        self.send("Page.bringToFront", json!({}))?;
+        /*
+         * A popup grows to fit its content, and most popups build that content with a
+         * script after load. Measure until two readings agree, for at most two seconds.
+         */
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let mut last = (0.0, 0.0);
+        loop {
+            let m = self.popup_eval(crate::popup::MEASURE_JS)?;
+            let w = m[0]
+                .as_f64()
+                .unwrap_or(25.0)
+                .clamp(25.0, crate::popup::MAX_W);
+            let h = m[1]
+                .as_f64()
+                .unwrap_or(25.0)
+                .clamp(25.0, crate::popup::MAX_H);
+            let ready = m[2].as_str() == Some("complete");
+            if ready && (w, h) == last && w > 25.0 && h > 25.0 {
+                break;
+            }
+            last = (w, h);
+            if Instant::now() > deadline {
+                break;
+            }
+            self.sleep_real(Duration::from_millis(150))?;
+        }
+        let (w, h) = last;
+        self.send_raw(
+            "Emulation.setDeviceMetricsOverride",
+            json!({ "width": w as u32, "height": h as u32, "deviceScaleFactor": self.scale, "mobile": false }),
+            s,
+        )?;
+        if let Some(p) = self.popup.as_mut() {
+            p.w = w;
+            p.h = h;
+        }
+        self.sleep_real(Duration::from_millis(120))?;
+        self.refresh_popup(true)?
+            .ok_or_else(|| "popup: the overlay did not appear in the page".to_string())
+    }
+
+    /// Repaint the overlay from the popup, when it is due or when `force` says so.
+    /// Returns the overlay's box when it refreshed.
+    pub fn refresh_popup(&mut self, force: bool) -> Result<Option<(f64, f64, f64, f64)>, String> {
+        let Some(p) = self.popup.as_ref() else {
+            return Ok(None);
+        };
+        if !force
+            && p.last
+                .is_some_and(|t| t.elapsed().as_millis() < crate::popup::REFRESH_MS)
+        {
+            return Ok(None);
+        }
+        let (sid, w, h, shown) = (p.session_id.clone(), p.w, p.h, p.shown);
+        let shot = self.send_raw_within(
+            "Page.captureScreenshot",
+            json!({ "format": "png" }),
+            Some(&sid),
+            Duration::from_secs(5),
+        )?;
+        let data = shot["data"].as_str().unwrap_or("");
+        let print = crate::popup::fingerprint(data);
+        let src = (print != shown || force).then(|| format!("data:image/png;base64,{data}"));
+        let r = self.evaluate(&crate::popup::overlay_js(src.as_deref(), w, h))?;
+        if let Some(p) = self.popup.as_mut() {
+            p.last = Some(Instant::now());
+            p.shown = print;
+        }
+        let f = |i: usize| r[i].as_f64().unwrap_or(0.0);
+        Ok(Some((f(0), f(1), f(2), f(3))))
+    }
+
+    /// Close the popup and take its overlay out of the page.
+    pub fn close_popup(&mut self) -> Result<(), String> {
+        if let Some(p) = self.popup.take() {
+            let _ = self.send_raw(
+                "Target.closeTarget",
+                json!({ "targetId": p.target_id }),
+                None,
+            );
+            self.evaluate(crate::popup::OVERLAY_REMOVE_JS)?;
+        }
+        Ok(())
+    }
+
+    /// Evaluate JS in the popup's page.
+    pub fn popup_eval(&mut self, expr: &str) -> Result<Value, String> {
+        let sid = self
+            .popup
+            .as_ref()
+            .ok_or("no popup is open; send {\"op\":\"popup\"} first")?
+            .session_id
+            .clone();
+        let r = self.send_raw(
+            "Runtime.evaluate",
+            json!({ "expression": expr, "returnByValue": true, "awaitPromise": true }),
+            Some(&sid),
+        )?;
+        if let Some(exc) = r.get("exceptionDetails") {
+            return Err(format!("js exception in the popup: {exc}"));
+        }
+        Ok(r["result"]["value"].clone())
+    }
+
+    /// A real mouse event in the popup's page, at a point in its own CSS pixels.
+    pub fn popup_mouse(&mut self, kind: &str, x: f64, y: f64) -> Result<(), String> {
+        let sid = self
+            .popup
+            .as_ref()
+            .ok_or("no popup is open")?
+            .session_id
+            .clone();
+        let mut ev = json!({ "type": kind, "x": x, "y": y, "button": "none" });
+        if kind != "mouseMoved" {
+            ev["button"] = json!("left");
+            ev["clickCount"] = json!(1);
+        }
+        self.send_raw("Input.dispatchMouseEvent", ev, Some(&sid))?;
+        Ok(())
+    }
+
+    /// Wait in wall-clock time while still pumping frames, for work that runs on the
+    /// popup's clock rather than the page's (which `--slowmo` stretches).
+    fn sleep_real(&mut self, d: Duration) -> Result<(), String> {
+        let ms = (d.as_secs_f64() * 1000.0 / self.slowmo).ceil() as u64;
+        self.sleep_pump(ms.max(1))
+    }
+
+    /// Close every tab but the one being filmed, and bring that one back to the front.
+    ///
+    /// Many extensions open a welcome or help page when they are installed, and that
+    /// is exactly what happens at launch. The new tab takes the foreground, and a
+    /// background tab in a headless browser stops painting: the screencast sends
+    /// nothing and the page's own work stalls until a CDP call times out. Dark Reader
+    /// does this, and the symptom was a take that froze on its first scroll with no
+    /// frames captured.
+    ///
+    /// Only does anything when extensions were loaded; kaviri's own throwaway tabs
+    /// for cards and stills are closed by the code that opened them before it returns.
+    pub fn reclaim_window(&mut self) -> Result<(), String> {
+        if !self.extensions_loaded {
+            return Ok(());
+        }
+        let targets = self.send_raw("Target.getTargets", json!({}), None)?;
+        let others: Vec<(String, String)> = targets["targetInfos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|t| t["type"] == "page" && t["targetId"] != self.target_id.as_str())
+            .filter(|t| {
+                !self
+                    .popup
+                    .as_ref()
+                    .is_some_and(|p| t["targetId"] == p.target_id.as_str())
+            })
+            .filter_map(|t| {
+                Some((
+                    t["targetId"].as_str()?.to_string(),
+                    t["url"].as_str().unwrap_or("").to_string(),
+                ))
+            })
+            .collect();
+        for (id, url) in others {
+            eprintln!("kaviri: closing another tab so the filmed one stays in front: {url}");
+            // A tab that closed itself in the meantime is the outcome wanted anyway.
+            let _ = self.send_raw("Target.closeTarget", json!({ "targetId": id }), None);
+        }
+        self.send("Page.bringToFront", json!({}))?;
+        Ok(())
     }
 
     /// Where the frame spool is written and how large it may grow. Must be set
@@ -1327,6 +1627,7 @@ impl Cdp {
              * the frame clock stays the recording clock.
              */
             self.shoot_if_due()?;
+            self.refresh_popup(false)?;
             self.enforce_spool_limit();
             Ok(())
         })
@@ -1830,6 +2131,75 @@ pub fn jpeg_dims(data: &[u8]) -> Option<(u32, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_extensions_keeps_them_all_off() {
+        let a = extension_args(&[]);
+        assert!(a.contains(&"--disable-extensions".to_string()), "{a:?}");
+        assert!(
+            a.iter().all(|f| !f.starts_with("--load-extension")),
+            "{a:?}"
+        );
+        // Exactly one --disable-features: Chromium honours only the last one.
+        assert_eq!(
+            a.iter()
+                .filter(|f| f.starts_with("--disable-features="))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn extensions_load_only_themselves_and_keep_prerender_off() {
+        let a = extension_args(&[PathBuf::from("/x/one"), PathBuf::from("/y/two")]);
+        assert!(
+            a.contains(&"--load-extension=/x/one,/y/two".to_string()),
+            "{a:?}"
+        );
+        assert!(
+            a.contains(&"--disable-extensions-except=/x/one,/y/two".to_string()),
+            "{a:?}"
+        );
+        assert!(!a.contains(&"--disable-extensions".to_string()), "{a:?}");
+        let features: Vec<_> = a
+            .iter()
+            .filter(|f| f.starts_with("--disable-features="))
+            .collect();
+        assert_eq!(features.len(), 1, "{a:?}");
+        assert!(features[0].contains("Prerender2"), "{a:?}");
+        assert!(
+            features[0].contains("DisableLoadExtensionCommandLineSwitch"),
+            "{a:?}"
+        );
+    }
+
+    #[test]
+    fn an_extension_must_be_an_unpacked_folder_with_a_manifest() {
+        let root = std::env::temp_dir().join(format!("kaviri-ext-test-{}", std::process::id()));
+        let good = root.join("good");
+        let bare = root.join("bare");
+        let comma = root.join("a,b");
+        for d in [&good, &bare, &comma] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        std::fs::write(good.join("manifest.json"), "{}").unwrap();
+        std::fs::write(comma.join("manifest.json"), "{}").unwrap();
+        std::fs::write(root.join("thing.crx"), "").unwrap();
+
+        let ok = resolve_extension(good.to_str().unwrap()).unwrap();
+        assert!(ok.is_absolute() && ok.ends_with("good"), "{ok:?}");
+        let e = resolve_extension(bare.to_str().unwrap()).unwrap_err();
+        assert!(e.contains("no manifest.json"), "{e}");
+        let e = resolve_extension(good.join("manifest.json").to_str().unwrap()).unwrap_err();
+        assert!(e.contains("not a directory"), "{e}");
+        let e = resolve_extension(root.join("thing.crx").to_str().unwrap()).unwrap_err();
+        assert!(e.contains("packed"), "{e}");
+        let e = resolve_extension(comma.to_str().unwrap()).unwrap_err();
+        assert!(e.contains("comma"), "{e}");
+        let e = resolve_extension(root.join("missing").to_str().unwrap()).unwrap_err();
+        assert!(e.contains("missing"), "{e}");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     /// The sweep decides what to `remove_dir_all`, so the interesting cases are the ones
     /// where it must say no.

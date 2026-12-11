@@ -607,6 +607,38 @@ the take ends. `lower-third` is a name-strap card in the bottom corner, `badge` 
 pops in at the top, `big` one line over a dimmed frame. Placement keeps clear of the platform
 chrome on vertical video, the same safe area the captions use.
 
+## `popup`
+
+```jsonl
+{"op":"popup","extension":"dark reader"}
+{"op":"click","popup":true,"selector":"header button"}
+{"op":"hover","popup":true,"selector":"#settings","ms":600}
+{"op":"popup","close":true}
+```
+
+Opens an extension's toolbar popup and films it. Needs the extension loaded with
+`--extension`, and a popup in its manifest (`action.default_popup`).
+
+| field | |
+|---|---|
+| `extension` | which loaded extension: part of its name, its folder name, or its ID. May be left out when only one is loaded |
+| `ms` | how long to hold after it opens (default 400) |
+| `close` | `true` closes the popup instead |
+
+A headless browser has no toolbar, so kaviri opens the popup's own page in a background tab
+of the filmed window, sizes it to its content the way Chrome sizes a popup (at most 800 x
+600), and mirrors it into the page, hanging from the top right. The mirror refreshes about
+fifteen times a second for as long as it is open, and survives a `navigate`.
+
+`click` and `hover` with `"popup": true` take a `selector` inside the popup. The drawn
+pointer moves over the mirror, the camera frames the control like any other click, and the
+real mouse event goes to the popup's page, so what the popup does to the page behind it
+happens for real and is filmed. `type` and `press` do not reach a popup yet.
+
+The result carries the popup's `url` and a `controls` list: every visible control in the
+popup with a `selector` that reaches it and the `text` it shows, so a script can be written
+without reading the extension's source.
+
 ## `inspect`
 
 ```jsonc

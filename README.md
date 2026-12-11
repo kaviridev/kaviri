@@ -306,6 +306,56 @@ stamps every frame in page time, and so plays back at normal speed with eight
 times the real frames. Script timings mean the same at any factor; the take
 costs that many times its length to record.
 
+## Filming with browser extensions
+
+By default the browser that films a take runs no extensions at all, so nothing a
+profile happens to carry can change what the video shows. To film a product the
+way its users see it, with your own extension or one they all run, load it:
+
+```bash
+kaviri record --script examples/extension.jsonl \
+  --extension examples/extension/reading-time --out extension.mp4
+```
+
+- `--extension` takes the **unpacked** folder that holds `manifest.json`. Repeat it
+  for more than one. A `.crx` or `.zip` is refused: unzip it first.
+- Only the extensions you name run (`--disable-extensions-except`).
+- kaviri checks each folder before launching, because a browser that cannot load an
+  extension says nothing and the take simply comes out without it. To be sure it ran,
+  start the script with a `wait` on something the extension adds to the page, as
+  `examples/extension.jsonl` does with the badge.
+- Many extensions open a welcome or help tab when they are installed, which is at
+  launch. That tab would take the foreground and the filmed tab would stop painting,
+  so with extensions loaded kaviri closes every other tab and brings its own to the
+  front before each `navigate` and at `start_recording`.
+- What the camera sees is the page. Content scripts, injected UI and anything the
+  extension draws into the page are filmed. The toolbar, popups and side panels are
+  browser chrome, which a headless take does not have.
+- Use Chromium or Chrome for Testing. Branded Google Chrome 137 and later stopped
+  honouring `--load-extension`; kaviri also turns off the feature that blocks it,
+  but that escape hatch is not guaranteed to last.
+
+![A take filmed with the example extension: the paragraph under the pointer lights up and a reading-time badge sits in the corner](docs/media/extension.gif)
+
+### Popups
+
+An extension's toolbar popup can be filmed too. There is no toolbar in a headless browser,
+so kaviri opens the popup's own page beside the filmed tab and mirrors it into the page,
+hanging from the top right. Clicks on it go to the real popup, so what it does happens:
+
+```jsonl
+{"op":"popup","extension":"dark reader"}
+{"op":"click","popup":true,"selector":"header button"}
+{"op":"wait","ms":2000}
+{"op":"popup","close":true}
+```
+
+The `popup` result lists the popup's controls with a selector for each.
+`docs/script-protocol.md` has the details.
+
+The example in `examples/extension/` is a small Manifest V3 extension that pins a
+reading-time badge to every page and highlights the paragraph under the pointer.
+
 ## The GitHub Action
 
 A demo video goes stale the moment the UI moves, and nobody re-records it,
@@ -486,6 +536,7 @@ for a whole matrix.
 |---|---|
 | `KAVIRI_CHROMIUM` | browser binary, same as `--chromium` |
 | `KAVIRI_CHROMIUM_ARGS` | extra Chromium flags, whitespace-separated |
+| `KAVIRI_EXTENSIONS` | unpacked extensions to load, a PATH-style list (`a:b`), same as repeating `--extension` |
 | `KAVIRI_FFMPEG` | ffmpeg binary, or a name to resolve on PATH |
 | `TMPDIR` | where the frame spool and the CFR intermediate live |
 | `KAVIRI_SPOOL_DIR` | the spool alone, same as `--spool-dir` |

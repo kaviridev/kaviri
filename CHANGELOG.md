@@ -46,6 +46,20 @@ dated `[0.1.0]` heading, when the tag is cut.
 
 ### Added
 
+- **`--extension <dir>`** (and `KAVIRI_EXTENSIONS`, and the Action's `extensions` input)
+  loads unpacked Chrome extensions into the browser that films the take. Repeatable; only
+  the named extensions run, and the default is still no extensions at all. Each folder is
+  checked for a `manifest.json` before the browser starts, and packed `.crx`/`.zip` files
+  are refused with a message saying to unzip them. `examples/extension/` is a small MV3
+  extension and `examples/extension.jsonl` films it.
+  With extensions loaded, kaviri closes any other tab and brings the filmed one to the front
+  before each `navigate` and at `start_recording`: an install-time welcome tab (Dark Reader
+  opens its help page) otherwise takes the foreground, the filmed tab stops painting, and the
+  take stalls with no frames.
+- **`popup`** opens a loaded extension's toolbar popup and films it, mirrored into the page
+  at the top right, since a headless browser has no toolbar. `click` and `hover` with
+  `"popup": true` act inside it and the real event reaches the popup, so what it does to the
+  page happens in the take. Its result lists the popup's controls with selectors.
 - **`kaviri mcp`.** The op protocol as a Model Context Protocol server on stdio, built on the
   official Rust SDK (`rmcp`, pinned at 3.5.1). Install with `claude mcp add kaviri -- kaviri
   mcp` or a `.mcp.json` entry; `docs/MCP.md` has both. Each op (`navigate`, `click`, `type`,
