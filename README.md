@@ -324,6 +324,10 @@ kaviri record --script examples/extension.jsonl \
   extension says nothing and the take simply comes out without it. To be sure it ran,
   start the script with a `wait` on something the extension adds to the page, as
   `examples/extension.jsonl` does with the badge.
+- Many extensions open a welcome or help tab when they are installed, which is at
+  launch. That tab would take the foreground and the filmed tab would stop painting,
+  so with extensions loaded kaviri closes every other tab and brings its own to the
+  front before each `navigate` and at `start_recording`.
 - What the camera sees is the page. Content scripts, injected UI and anything the
   extension draws into the page are filmed. The toolbar, popups and side panels are
   browser chrome, which a headless take does not have.

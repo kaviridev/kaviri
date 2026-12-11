@@ -1377,6 +1377,7 @@ impl Session {
         match kind.as_str() {
             "navigate" => {
                 let url_in = op["url"].as_str().ok_or("navigate needs url")?;
+                self.cdp.reclaim_window()?;
                 // Bare paths become file:// URLs.
                 let url = if url_in.contains("://") || url_in.starts_with("about:") {
                     url_in.to_string()
@@ -1844,6 +1845,7 @@ impl Session {
                                 the take in flight before starting another"
                         .into());
                 }
+                self.cdp.reclaim_window()?;
                 if let Some(p) = op["path"].as_str() {
                     self.out_path = Some(p.to_string());
                 }

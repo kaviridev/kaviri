@@ -638,6 +638,10 @@ pub struct Cdp {
     child: Child,
     next_id: u64,
     session_id: String,
+    /// The tab being filmed, so tabs anything else opens can be told apart from it.
+    target_id: String,
+    /// Extensions were loaded, so other tabs may appear; see `reclaim_window`.
+    extensions_loaded: bool,
     responses: HashMap<u64, Value>,
     ack_ids: HashSet<u64>,
     events: VecDeque<(String, Value)>,
@@ -1009,6 +1013,8 @@ impl Cdp {
             child,
             next_id: 1,
             session_id: String::new(),
+            target_id: String::new(),
+            extensions_loaded: !extensions.is_empty(),
             responses: HashMap::new(),
             ack_ids: HashSet::new(),
             events: VecDeque::new(),
@@ -1041,6 +1047,7 @@ impl Cdp {
             json!({"targetId": target_id, "flatten": true}),
             None,
         )?;
+        cdp.target_id = target_id.clone();
         cdp.session_id = attach["sessionId"]
             .as_str()
             .ok_or("no sessionId")?
@@ -1053,6 +1060,43 @@ impl Cdp {
             json!({"width": css_w, "height": css_h, "deviceScaleFactor": scale, "mobile": false}),
         )?;
         Ok(cdp)
+    }
+
+    /// Close every tab but the one being filmed, and bring that one back to the front.
+    ///
+    /// Many extensions open a welcome or help page when they are installed, and that
+    /// is exactly what happens at launch. The new tab takes the foreground, and a
+    /// background tab in a headless browser stops painting: the screencast sends
+    /// nothing and the page's own work stalls until a CDP call times out. Dark Reader
+    /// does this, and the symptom was a take that froze on its first scroll with no
+    /// frames captured.
+    ///
+    /// Only does anything when extensions were loaded; kaviri's own throwaway tabs
+    /// for cards and stills are closed by the code that opened them before it returns.
+    pub fn reclaim_window(&mut self) -> Result<(), String> {
+        if !self.extensions_loaded {
+            return Ok(());
+        }
+        let targets = self.send_raw("Target.getTargets", json!({}), None)?;
+        let others: Vec<(String, String)> = targets["targetInfos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|t| t["type"] == "page" && t["targetId"] != self.target_id.as_str())
+            .filter_map(|t| {
+                Some((
+                    t["targetId"].as_str()?.to_string(),
+                    t["url"].as_str().unwrap_or("").to_string(),
+                ))
+            })
+            .collect();
+        for (id, url) in others {
+            eprintln!("kaviri: closing another tab so the filmed one stays in front: {url}");
+            // A tab that closed itself in the meantime is the outcome wanted anyway.
+            let _ = self.send_raw("Target.closeTarget", json!({ "targetId": id }), None);
+        }
+        self.send("Page.bringToFront", json!({}))?;
+        Ok(())
     }
 
     /// Where the frame spool is written and how large it may grow. Must be set
