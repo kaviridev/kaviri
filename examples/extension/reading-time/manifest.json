@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Reading time (kaviri example)",
+  "version": "1.0",
+  "description": "Shows how long a page takes to read and highlights the paragraph under the pointer. An example for kaviri --extension.",
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

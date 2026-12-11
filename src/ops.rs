@@ -809,8 +809,9 @@ impl Session {
         keep_temp: bool,
         cursor: CursorCfg,
         audio: bool,
+        extensions: &[std::path::PathBuf],
     ) -> Result<Session, String> {
-        let mut cdp = Cdp::launch(chromium, css_w, css_h, scale, audio)?;
+        let mut cdp = Cdp::launch(chromium, css_w, css_h, scale, audio, extensions)?;
         if audio {
             // The binding first: the tap looks for it when it installs, and stays out of the
             // page entirely if it is missing.
@@ -1978,7 +1979,7 @@ impl Session {
                     Ok(Value::Null)
                 } else {
                     let mut gfx =
-                        Cdp::launch(self.chromium.as_deref(), size.0, size.1, 1.0, false)?;
+                        Cdp::launch(self.chromium.as_deref(), size.0, size.1, 1.0, false, &[])?;
                     crate::motion::finish(
                         &out,
                         dur,

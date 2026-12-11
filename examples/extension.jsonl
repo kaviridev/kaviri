@@ -1,0 +1,16 @@
+{"op":"navigate","url":"http://127.0.0.1:8098/article.html"}
+{"op":"wait","selector":"#rt-badge","timeout_ms":15000}
+{"op":"start_recording"}
+{"op":"wait","ms":800}
+{"op":"hover","selector":"#p1"}
+{"op":"wait","ms":1400}
+{"op":"hover","selector":"#p2"}
+{"op":"wait","ms":1400}
+{"op":"hover","selector":"#p3"}
+{"op":"wait","ms":1400}
+{"op":"hover","selector":"#p4"}
+{"op":"wait","ms":1200}
+{"op":"hover","selector":"#rt-badge"}
+{"op":"mark","label":"badge"}
+{"op":"wait","ms":2200}
+{"op":"stop_recording"}

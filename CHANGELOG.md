@@ -46,6 +46,12 @@ dated `[0.1.0]` heading, when the tag is cut.
 
 ### Added
 
+- **`--extension <dir>`** (and `KAVIRI_EXTENSIONS`, and the Action's `extensions` input)
+  loads unpacked Chrome extensions into the browser that films the take. Repeatable; only
+  the named extensions run, and the default is still no extensions at all. Each folder is
+  checked for a `manifest.json` before the browser starts, and packed `.crx`/`.zip` files
+  are refused with a message saying to unzip them. `examples/extension/` is a small MV3
+  extension and `examples/extension.jsonl` films it.
 - **`kaviri mcp`.** The op protocol as a Model Context Protocol server on stdio, built on the
   official Rust SDK (`rmcp`, pinned at 3.5.1). Install with `claude mcp add kaviri -- kaviri
   mcp` or a `.mcp.json` entry; `docs/MCP.md` has both. Each op (`navigate`, `click`, `type`,

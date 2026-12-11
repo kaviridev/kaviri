@@ -721,6 +721,76 @@ fn http_get(port: u16, path: &str) -> std::io::Result<String> {
     }
 }
 
+/// The flags that decide which extensions the browser runs.
+///
+/// None asked for is the default and keeps every take free of whatever a profile
+/// might pick up: `--disable-extensions`. Asked for, the browser loads exactly those
+/// unpacked directories and no others.
+///
+/// `DisableLoadExtensionCommandLineSwitch` is in the feature list because branded
+/// Google Chrome 137 and later ignores `--load-extension` unless that feature is off.
+/// Chromium and Chrome for Testing never ignored it, so for them it changes nothing.
+///
+/// `Prerender2` is off either way; see the comment on the launch flags. It shares the
+/// one `--disable-features` flag because Chromium honours only the last one given.
+pub fn extension_args(extensions: &[PathBuf]) -> Vec<String> {
+    if extensions.is_empty() {
+        return vec![
+            "--disable-extensions".into(),
+            "--disable-features=Prerender2".into(),
+        ];
+    }
+    let list = extensions
+        .iter()
+        .map(|p| p.display().to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    vec![
+        format!("--load-extension={list}"),
+        format!("--disable-extensions-except={list}"),
+        "--disable-features=Prerender2,DisableLoadExtensionCommandLineSwitch".into(),
+    ]
+}
+
+/// Check that `raw` names an unpacked extension and return its absolute path.
+///
+/// The browser is quiet about an extension it cannot load: the take just comes out
+/// without it, which looks the same as an extension that did nothing. So the checks
+/// a browser would make silently are made here, loudly, before it launches.
+pub fn resolve_extension(raw: &str) -> Result<PathBuf, String> {
+    let path = PathBuf::from(raw);
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("crx") || e.eq_ignore_ascii_case("zip"))
+    {
+        return Err(format!(
+            "--extension {raw}: packed extensions cannot be loaded from the command line; \
+             unzip it and pass the directory that holds manifest.json"
+        ));
+    }
+    let dir = std::fs::canonicalize(&path).map_err(|e| format!("--extension {raw}: {e}"))?;
+    if !dir.is_dir() {
+        return Err(format!(
+            "--extension {raw}: not a directory; pass the unpacked extension's folder"
+        ));
+    }
+    if !dir.join("manifest.json").is_file() {
+        return Err(format!(
+            "--extension {raw}: no manifest.json in {}; pass the folder that holds it",
+            dir.display()
+        ));
+    }
+    // The browser splits its extension list on commas, so a comma in a path would load
+    // two halves of nothing.
+    if dir.to_string_lossy().contains(',') {
+        return Err(format!(
+            "--extension {raw}: the path contains a comma, which the browser cannot take; \
+             move or link the extension somewhere without one"
+        ));
+    }
+    Ok(dir)
+}
+
 fn find_chromium(explicit: Option<&str>) -> Result<String, String> {
     if let Some(p) = explicit {
         return Ok(p.to_string());
@@ -779,6 +849,7 @@ impl Cdp {
         css_h: u32,
         scale: f64,
         audio: bool,
+        extensions: &[PathBuf],
     ) -> Result<Cdp, String> {
         let bin = find_chromium(chromium)?;
         let dev_w = (css_w as f64 * scale).round() as u32;
@@ -801,7 +872,6 @@ impl Cdp {
             &format!("--force-device-scale-factor={scale}"),
             "--no-first-run",
             "--no-default-browser-check",
-            "--disable-extensions",
             /*
              * Software rasterisation, and it is the reason a take is choppy.
              *
@@ -836,10 +906,10 @@ impl Cdp {
              * old page while the browser moves on, with a 30s CDP stall at the
              * swap. One page, one target, for the whole recording.
              */
-            "--disable-features=Prerender2",
             "--mute-audio",
             "--force-color-profile=srgb",
         ])
+        .args(extension_args(extensions))
         // Extra flags for the machine this is running on, not for kaviri to decide.
         // CI is the reason this exists: Chromium's sandbox cannot start inside most
         // containers, so a runner needs --no-sandbox. That is a real reduction in
@@ -1830,6 +1900,75 @@ pub fn jpeg_dims(data: &[u8]) -> Option<(u32, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_extensions_keeps_them_all_off() {
+        let a = extension_args(&[]);
+        assert!(a.contains(&"--disable-extensions".to_string()), "{a:?}");
+        assert!(
+            a.iter().all(|f| !f.starts_with("--load-extension")),
+            "{a:?}"
+        );
+        // Exactly one --disable-features: Chromium honours only the last one.
+        assert_eq!(
+            a.iter()
+                .filter(|f| f.starts_with("--disable-features="))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn extensions_load_only_themselves_and_keep_prerender_off() {
+        let a = extension_args(&[PathBuf::from("/x/one"), PathBuf::from("/y/two")]);
+        assert!(
+            a.contains(&"--load-extension=/x/one,/y/two".to_string()),
+            "{a:?}"
+        );
+        assert!(
+            a.contains(&"--disable-extensions-except=/x/one,/y/two".to_string()),
+            "{a:?}"
+        );
+        assert!(!a.contains(&"--disable-extensions".to_string()), "{a:?}");
+        let features: Vec<_> = a
+            .iter()
+            .filter(|f| f.starts_with("--disable-features="))
+            .collect();
+        assert_eq!(features.len(), 1, "{a:?}");
+        assert!(features[0].contains("Prerender2"), "{a:?}");
+        assert!(
+            features[0].contains("DisableLoadExtensionCommandLineSwitch"),
+            "{a:?}"
+        );
+    }
+
+    #[test]
+    fn an_extension_must_be_an_unpacked_folder_with_a_manifest() {
+        let root = std::env::temp_dir().join(format!("kaviri-ext-test-{}", std::process::id()));
+        let good = root.join("good");
+        let bare = root.join("bare");
+        let comma = root.join("a,b");
+        for d in [&good, &bare, &comma] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        std::fs::write(good.join("manifest.json"), "{}").unwrap();
+        std::fs::write(comma.join("manifest.json"), "{}").unwrap();
+        std::fs::write(root.join("thing.crx"), "").unwrap();
+
+        let ok = resolve_extension(good.to_str().unwrap()).unwrap();
+        assert!(ok.is_absolute() && ok.ends_with("good"), "{ok:?}");
+        let e = resolve_extension(bare.to_str().unwrap()).unwrap_err();
+        assert!(e.contains("no manifest.json"), "{e}");
+        let e = resolve_extension(good.join("manifest.json").to_str().unwrap()).unwrap_err();
+        assert!(e.contains("not a directory"), "{e}");
+        let e = resolve_extension(root.join("thing.crx").to_str().unwrap()).unwrap_err();
+        assert!(e.contains("packed"), "{e}");
+        let e = resolve_extension(comma.to_str().unwrap()).unwrap_err();
+        assert!(e.contains("comma"), "{e}");
+        let e = resolve_extension(root.join("missing").to_str().unwrap()).unwrap_err();
+        assert!(e.contains("missing"), "{e}");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     /// The sweep decides what to `remove_dir_all`, so the interesting cases are the ones
     /// where it must say no.

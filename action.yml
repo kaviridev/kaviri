@@ -45,6 +45,13 @@ inputs:
       --disable-dev-shm-usage, so setting this adds to them rather than replacing them.
     required: false
     default: ''
+  extensions:
+    description: >-
+      Unpacked Chrome extensions to load while filming, as folders holding manifest.json,
+      separated by colons (a:b). Relative paths resolve against the workspace. Empty runs no
+      extensions. Works with Chromium; branded Chrome 137+ may refuse them.
+    required: false
+    default: ''
   upload:
     description: Upload the MP4 as a workflow artifact.
     required: false
@@ -205,6 +212,7 @@ runs:
         BACKGROUND: ${{ inputs.background }}
         SCALE: ${{ inputs.scale }}
         SLOWMO: ${{ inputs.slowmo }}
+        KAVIRI_EXTENSIONS: ${{ inputs.extensions }}
         # Chromium's sandbox cannot start inside a CI container. This is a real reduction in
         # isolation, which is why kaviri does not do it by default and the runner opts in.
         KAVIRI_CHROMIUM_ARGS: --no-sandbox --disable-dev-shm-usage ${{ inputs.chromium-args }}
