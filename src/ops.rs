@@ -346,7 +346,7 @@ const CURSOR_JS: &str = r##"
        hot spot of any shape exactly on the point being clicked. */
     c.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;' +
       'z-index:2147483647;pointer-events:none;' +
-      (SOFT ? 'transform-origin:0 0;' : 'transition:transform .45s cubic-bezier(.22,.61,.36,1);') +
+      (SOFT ? 'transform-origin:0 0;' : '') +
       'transform:translate(-400px,-400px);will-change:transform;' +
       'filter:drop-shadow(0 ' + (1.2 * S) + 'px ' + (1.8 * S) + 'px rgba(0,0,0,.38))';
     (document.body || document.documentElement).appendChild(c);
@@ -368,8 +368,7 @@ const CURSOR_JS: &str = r##"
     }
     const s = SHAPES[k];
     if (SOFT && k !== 'touch') {
-      sp.tx = state.x; sp.ty = state.y;
-      kick();
+      place(state.x, state.y);
     } else {
       c.style.transform =
         'translate(' + (state.x - s.ox * S) + 'px,' + (state.y - s.oy * S) + 'px)';
@@ -381,19 +380,26 @@ const CURSOR_JS: &str = r##"
       clearTimeout(state.lift);
       state.lift = setTimeout(() => { c.style.opacity = '0'; }, 700);
     } else {
-      c.style.transition = SOFT ? 'none' : 'transform .45s cubic-bezier(.22,.61,.36,1)';
+      /* No CSS glide on position: the pointer is drawn exactly where the real mouse is, and
+         kaviri moves the real mouse along the path, so the hover a viewer sees happens under
+         the tip they see. */
+      c.style.transition = 'none';
       c.style.opacity = '1';
     }
   };
-  /* The soft pointer's motion: a spring on position (slightly under-damped, so it settles
-     with the faintest overshoot), a lean that follows horizontal speed, and a stiffer spring on
+  /* The soft pointer's motion. Position is not animated here at all: it is wherever the real
+     mouse last was, set from the trusted mousemove itself (below), so the page's hover and the
+     drawn tip change in the same task and therefore in the same painted frame. kaviri glides
+     the real mouse along an eased path, which is where the softness of the move comes from.
+     What is animated is the look: a lean that follows horizontal speed, and a stiff spring on
      scale for the click press. Runs on requestAnimationFrame only while something is moving,
      and steps in 4 ms slices so a long frame under capture cannot make it unstable. It reads
      the page clock, so --slowmo slows it with everything else. */
-  const sp = { x: null, y: null, vx: 0, vy: 0, tx: 0, ty: 0, r: 0, p: 1, pv: 0, pt: 1,
-               run: false, t: null };
-  const KP = 190, DP = 2 * Math.sqrt(KP) * 0.86, KS = 900, DS = 2 * Math.sqrt(KS) * 0.62;
+  const sp = { x: null, y: null, vx: 0, lt: null, r: 0, p: 1, pv: 0, pt: 1, run: false,
+               t: null };
+  const KS = 900, DS = 2 * Math.sqrt(KS) * 0.62;
   const draw = () => {
+    if (sp.x === null) return;
     const c = ensure(), s = SHAPES[state.k] || SHAPES.soft;
     c.style.transform = 'translate(' + sp.x + 'px,' + sp.y + 'px) rotate(' + sp.r +
       'deg) scale(' + sp.p + ') translate(' + (-s.ox * S) + 'px,' + (-s.oy * S) + 'px)';
@@ -401,44 +407,59 @@ const CURSOR_JS: &str = r##"
   const frame = (t) => {
     let dt = sp.t === null ? 1 / 60 : Math.min(0.06, Math.max(0, (t - sp.t) / 1000));
     sp.t = t;
+    /* Speed is measured from the placements; once they stop coming the pointer has stopped. */
+    if (sp.lt === null || performance.now() - sp.lt > 60) sp.vx *= Math.exp(-dt * 14);
     while (dt > 0) {
       const h = Math.min(dt, 0.004);
       dt -= h;
-      sp.vx += (KP * (sp.tx - sp.x) - DP * sp.vx) * h;
-      sp.vy += (KP * (sp.ty - sp.y) - DP * sp.vy) * h;
-      sp.x += sp.vx * h;
-      sp.y += sp.vy * h;
       const lean = Math.max(-11, Math.min(11, sp.vx * 0.011));
       sp.r += (lean - sp.r) * Math.min(1, h * 16);
       sp.pv += (KS * (sp.pt - sp.p) - DS * sp.pv) * h;
       sp.p += sp.pv * h;
     }
-    const still = Math.abs(sp.tx - sp.x) < 0.05 && Math.abs(sp.ty - sp.y) < 0.05 &&
-      Math.abs(sp.vx) + Math.abs(sp.vy) < 0.5 && Math.abs(sp.r) < 0.05 &&
+    const still = Math.abs(sp.vx) < 0.5 && Math.abs(sp.r) < 0.05 &&
       sp.pt === 1 && Math.abs(sp.p - 1) < 0.002 && Math.abs(sp.pv) < 0.05;
     if (still) {
-      sp.x = sp.tx; sp.y = sp.ty; sp.vx = sp.vy = sp.r = sp.pv = 0; sp.p = 1;
+      sp.vx = sp.r = sp.pv = 0; sp.p = 1;
       sp.run = false; sp.t = null;
     }
     draw();
     if (sp.run) requestAnimationFrame(frame);
   };
   const kick = () => {
-    /* The first placement, or one coming back from off-screen, lands rather than flying in. */
-    if (sp.x === null || state.x < -100 || sp.x < -100) {
-      sp.x = sp.tx; sp.y = sp.ty; sp.vx = sp.vy = 0;
-      draw();
-      return;
-    }
+    if (sp.x === null) return;
     if (!sp.run) { sp.run = true; requestAnimationFrame(frame); }
   };
+  const place = (x, y) => {
+    const now = performance.now();
+    if (x === sp.x && y === sp.y) { draw(); return; }
+    /* The first placement, or one coming back from off-screen, lands without a lean. */
+    if (sp.x === null || sp.x < -100 || x < -100) {
+      sp.vx = 0;
+    } else if (sp.lt !== null && now - sp.lt > 4) {
+      /* Placements a few ms apart are one position reported twice (the event, then kaviri's
+         own call, which can differ by a rounding), not a burst of speed. */
+      const v = (x - sp.x) / ((now - sp.lt) / 1000);
+      sp.vx += (v - sp.vx) * 0.5;
+    }
+    sp.x = x; sp.y = y; sp.lt = now;
+    draw();
+    kick();
+  };
+  let lastPress = -1e9;
   window.__kaviri = {
     move(x, y, k) { state.x = x; state.y = y; apply(k); },
     shape(k) { apply(k); },
-    ripple(x, y) {
+    /* `late` is kaviri's own call after it pressed the mouse: it draws the press only if the
+       page never saw the mousedown (an iframe took it), so a press is never drawn twice. */
+    ripple(x, y, late) {
+      const now = performance.now();
+      if (late && now - lastPress < 150) return;
+      lastPress = now;
       if (state.k === 'touch') { apply('touch'); return; }
       if (SOFT) {
-        sp.pt = 0.8; kick();
+        /* The press shows on the frame of the click: start part way in, then spring. */
+        sp.pt = 0.8; sp.p = Math.min(sp.p, 0.9); sp.pv = Math.min(sp.pv, 0); draw(); kick();
         setTimeout(() => { sp.pt = 1; kick(); }, 120);
         if (!document.getElementById('__kaviri_style_soft')) {
           const st = document.createElement('style'); st.id = '__kaviri_style_soft';
@@ -475,6 +496,22 @@ const CURSOR_JS: &str = r##"
       setTimeout(() => r.remove(), 600);
     }
   };
+  /* The drawn pointer follows the real one, from inside the event that moved it. Capture phase
+     on window, registered before any page script, so it runs before the page's own handlers
+     and nothing the page does can stop it. Only trusted events (kaviri's input, not a page's
+     synthetic ones), and only in the top document: a frame's copy of this script must not
+     draw a second pointer inside the frame. A tap indicator is not moved by the mouse; it
+     appears where kaviri taps. */
+  if (window.top === window) {
+    addEventListener('mousemove', (e) => {
+      if (!e.isTrusted || (pinned() || state.k) === 'touch') return;
+      window.__kaviri.move(e.clientX, e.clientY);
+    }, true);
+    addEventListener('mousedown', (e) => {
+      if (!e.isTrusted || e.button !== 0) return;
+      window.__kaviri.ripple(e.clientX, e.clientY);
+    }, true);
+  }
 })();
 "##;
 
@@ -510,6 +547,31 @@ const SLOWMO_JS: &str = r##"
   window.setInterval = (f, ms, ...a) => si(f, (+ms || 0) * K, ...a);
 })();
 "##;
+
+/// How long the pointer takes to travel to a click or a field, in page time.
+const SETTLE_MS: u64 = 500;
+
+/// Ease in and out, so the pointer leaves and arrives the way a hand does. A hover's path.
+fn smoothstep(f: f64) -> f64 {
+    let f = f.clamp(0.0, 1.0);
+    f * f * (3.0 - 2.0 * f)
+}
+
+/// The travel to a click: the step response of the spring the soft pointer used to run in
+/// the page (stiffness 190, damping ratio 0.86), so it leaves quickly and eases a long way in,
+/// scaled so that it lands exactly on the target at the end of the move rather than
+/// approaching it for ever. It overshoots by under a pixel in a thousand.
+fn settle(f: f64) -> f64 {
+    const T: f64 = SETTLE_MS as f64 / 1000.0;
+    let s = |t: f64| {
+        let w = 190f64.sqrt();
+        let z: f64 = 0.86;
+        let wd = w * (1.0 - z * z).sqrt();
+        1.0 - (-z * w * t).exp() * ((wd * t).cos() + z * w / wd * (wd * t).sin())
+    };
+    let f = f.clamp(0.0, 1.0);
+    s(f * T) / s(T)
+}
 
 fn js_string(s: &str) -> String {
     serde_json::to_string(s).unwrap()
@@ -1174,42 +1236,80 @@ impl Session {
 
     /// Glide the pointer to a point, in the shape that belongs there.
     ///
-    /// The settle always happens, cursor or no cursor: the pause before a click
-    /// is part of the pacing the zoom is cut against, not just cursor travel.
+    /// The real mouse travels the whole way, not just the drawn one: the page sees every step,
+    /// so a hover on anything the pointer crosses (the target included) fires when the drawn
+    /// tip gets there, not all at once when the click lands. The settle always happens, cursor
+    /// or no cursor: the pause before a click is part of the pacing the zoom is cut against.
     fn cursor_to(&mut self, x: f64, y: f64, kind: &str) -> Result<(), String> {
-        if self.cursor.enabled {
-            let k = js_string(kind);
-            let js = format!("window.__kaviri && __kaviri.move({x:.1},{y:.1},{k})");
-            let _ = self.cdp.evaluate(&js);
+        if self.touch() {
+            // A finger does not travel to a tap: the dot appears where it lands.
+            if self.cursor.enabled {
+                let k = js_string(kind);
+                let js = format!("window.__kaviri && __kaviri.move({x:.1},{y:.1},{k})");
+                let _ = self.cdp.evaluate(&js);
+            }
+            return self.cdp.sleep_pump(SETTLE_MS);
         }
-        self.cdp.sleep_pump(500) // matches the CSS transition
+        self.mouse_glide(x, y, kind, SETTLE_MS, settle)
+    }
+
+    /// Whether the pointer is a phone's tap indicator rather than a mouse pointer.
+    fn touch(&self) -> bool {
+        match self.cursor.shape {
+            Some(s) => s == "touch",
+            None => self
+                .frame
+                .as_ref()
+                .and_then(|f| f.os.user_agent())
+                .is_some(),
+        }
     }
 
     fn mouse_click(&mut self, x: f64, y: f64) -> Result<(), String> {
-        if self.cursor.enabled {
-            let js = format!("window.__kaviri && __kaviri.ripple({x:.1},{y:.1})");
-            let _ = self.cdp.evaluate(&js);
-        }
+        /*
+         * The press is drawn by the page's own mousedown handler (CURSOR_JS), in the same task
+         * as the page's reaction to it, so both land on one frame. The call after is only for
+         * a press the top document never saw, such as one inside an iframe.
+         */
         for (t, clicks) in [("mouseMoved", 0), ("mousePressed", 1), ("mouseReleased", 1)] {
             self.cdp.send(
                 "Input.dispatchMouseEvent",
                 json!({"type": t, "x": x, "y": y, "button": "left", "clickCount": clicks}),
             )?;
         }
+        if self.cursor.enabled {
+            let js = format!("window.__kaviri && __kaviri.ripple({x:.1},{y:.1},true)");
+            let _ = self.cdp.evaluate(&js);
+        }
         self.pointer = Some((x, y));
         Ok(())
     }
 
-    /// Move the real mouse along a path, not just to its end.
+    /// Move the real mouse along a path, not just to its end, and the drawn one with it.
     ///
     /// A single mouseMoved at the target fires `:hover` but hands a pointermove handler one
     /// sample, so anything that tracks the pointer (a tilt, eyes that follow it, a parallax)
-    /// jumps once and sits still. Stepping the path every frame-ish gives those handlers the
-    /// motion a hand would. The drawn cursor is moved at every step too, and its CSS
-    /// transition turns the steps into one glide that lands with the mouse.
-    fn mouse_glide(&mut self, x: f64, y: f64, kind: &str, ms: u64) -> Result<(), String> {
-        const STEP_MS: u64 = 33;
+    /// jumps once and sits still. Stepping the path every frame or so gives those handlers the
+    /// motion a hand would.
+    ///
+    /// The drawn cursor is not animated on its own. It used to be, by a spring in the page
+    /// chasing these steps, and a spring chasing a moving point trails it: at the speed of a
+    /// 700ms hover the page lit a row up while the drawn tip was still 80 to 220 CSS px short
+    /// of it. Now the page places the drawn cursor from inside the mousemove this sends, so the
+    /// hover and the tip move in the same task and are painted in the same frame, and `ease`
+    /// is the only thing shaping the motion.
+    fn mouse_glide(
+        &mut self,
+        x: f64,
+        y: f64,
+        kind: &str,
+        ms: u64,
+        ease: fn(f64) -> f64,
+    ) -> Result<(), String> {
+        // About a frame at 60fps, in page time: the drawn cursor moves only when this does.
+        const STEP_MS: u64 = 16;
         let (x0, y0) = self.pointer.unwrap_or((x, y));
+        let still = (x - x0).abs() < 0.05 && (y - y0).abs() < 0.05;
         /*
          * Paced by the clock, not by a step count. Under capture every pump can block on a
          * screenshot, and a 2x screenshot takes longer than a step, so twenty steps of 33ms
@@ -1220,21 +1320,22 @@ impl Session {
         loop {
             // In page time, like `ms`, so a glide under --slowmo lasts as long in the video.
             let elapsed = (started.elapsed().as_secs_f64() * 1000.0 / self.cdp.slowmo) as u64;
-            let f = if ms == 0 {
+            let f = if ms == 0 || still {
                 1.0
             } else {
                 (elapsed as f64 / ms as f64).min(1.0)
             };
-            // Ease in and out, so the pointer leaves and arrives the way a hand does.
-            let e = f * f * (3.0 - 2.0 * f);
+            let e = ease(f);
             let (px, py) = (x0 + (x - x0) * e, y0 + (y - y0) * e);
             self.cdp.send(
                 "Input.dispatchMouseEvent",
                 json!({"type": "mouseMoved", "x": px, "y": py, "button": "none"}),
             )?;
             if self.cursor.enabled {
+                // Sets the shape, and places the pointer if the mousemove never reached the
+                // top document (an iframe under the pointer takes it).
                 let js = format!(
-                    "window.__kaviri && __kaviri.move({px:.1},{py:.1},{})",
+                    "window.__kaviri && __kaviri.move({px:.2},{py:.2},{})",
                     js_string(kind)
                 );
                 let _ = self.cdp.evaluate(&js);
@@ -1246,6 +1347,10 @@ impl Session {
                 .sleep_pump(STEP_MS.min(ms - elapsed.min(ms)).max(1))?;
         }
         self.pointer = Some((x, y));
+        // A pointer already on its mark still takes the time the move was given.
+        if still && ms > 0 {
+            self.cdp.sleep_pump(ms)?;
+        }
         Ok(())
     }
 
@@ -1353,7 +1458,7 @@ impl Session {
                     aim.bbox,
                     aim.context,
                 );
-                self.mouse_glide(x, y, &aim.cursor, ms)?;
+                self.mouse_glide(x, y, &aim.cursor, ms, smoothstep)?;
                 self.cdp.sleep_pump(150)?;
                 Ok(m)
             }
@@ -1937,6 +2042,33 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The pointer's paths start where it is and end exactly on the target, since the real
+    /// mouse is dispatched along them and the press lands at the end. The settle overshoot
+    /// stays far below a pixel on any move a viewport has room for.
+    #[test]
+    fn the_pointer_paths_start_and_land_exactly() {
+        for ease in [smoothstep as fn(f64) -> f64, settle] {
+            assert_eq!(ease(0.0), 0.0);
+            assert!((ease(1.0) - 1.0).abs() < 1e-12);
+            let peak = (0..=1000)
+                .map(|i| ease(i as f64 / 1000.0))
+                .fold(0.0, f64::max);
+            assert!(peak < 1.0015, "overshoot {peak}");
+        }
+        // The settle is front-loaded like the spring it replaces: most of the way by halfway.
+        assert!(settle(0.5) > 0.9, "{}", settle(0.5));
+    }
+
+    /// The drawn pointer is placed from the page's own trusted mouse events, so it cannot
+    /// trail the real one; a CSS transition or a position spring on it would bring the lag back.
+    #[test]
+    fn the_drawn_pointer_follows_the_real_mouse_events() {
+        assert!(CURSOR_JS.contains("addEventListener('mousemove'"));
+        assert!(CURSOR_JS.contains("addEventListener('mousedown'"));
+        assert!(!CURSOR_JS.contains("transition:transform"));
+        assert!(!CURSOR_JS.contains("KP *"));
+    }
 
     #[test]
     fn cursor_style_defaults_to_soft_and_takes_classic() {

@@ -293,8 +293,10 @@ Headless capture has no OS cursor, so kaviri draws one into the page as vector
 SVG. It is part of the page, so the zoom transform carries
 it along and it cannot drift away from the click it belongs to. `--cursor none`
 turns it off. By default it is the look screen recording apps use: a rounded
-arrowhead that glides on a spring, leans a little into its motion and presses in
-on each click. `--cursor-style classic` brings back the macOS pointer with a
+arrowhead that glides on a spring-shaped path, leans a little into its motion and
+presses in on each click. It is drawn wherever the real mouse is, from inside the page's
+own mouse events, so a hover lights up as the drawn tip crosses it and a click's effect
+lands on the frame of the drawn press. `--cursor-style classic` brings back the macOS pointer with a
 blue click ring.
 
 A canvas-heavy page (a game, a chart, a generative comic) paints five to ten
