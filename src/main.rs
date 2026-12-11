@@ -18,6 +18,7 @@ mod inspect;
 mod mcp;
 mod motion;
 mod ops;
+mod popup;
 mod soundtrack;
 mod tts;
 mod zoom;

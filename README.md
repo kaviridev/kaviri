@@ -337,6 +337,22 @@ kaviri record --script examples/extension.jsonl \
 
 ![A take filmed with the example extension: the paragraph under the pointer lights up and a reading-time badge sits in the corner](docs/media/extension.gif)
 
+### Popups
+
+An extension's toolbar popup can be filmed too. There is no toolbar in a headless browser,
+so kaviri opens the popup's own page beside the filmed tab and mirrors it into the page,
+hanging from the top right. Clicks on it go to the real popup, so what it does happens:
+
+```jsonl
+{"op":"popup","extension":"dark reader"}
+{"op":"click","popup":true,"selector":"header button"}
+{"op":"wait","ms":2000}
+{"op":"popup","close":true}
+```
+
+The `popup` result lists the popup's controls with a selector for each.
+`docs/script-protocol.md` has the details.
+
 The example in `examples/extension/` is a small Manifest V3 extension that pins a
 reading-time badge to every page and highlights the paragraph under the pointer.
 

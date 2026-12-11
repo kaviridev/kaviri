@@ -642,6 +642,12 @@ pub struct Cdp {
     target_id: String,
     /// Extensions were loaded, so other tabs may appear; see `reclaim_window`.
     extensions_loaded: bool,
+    /// The unpacked extensions loaded, for `popup` to find one by name.
+    pub extensions: Vec<PathBuf>,
+    /// The capture scale, so a mirrored popup is as sharp as the page around it.
+    scale: f64,
+    /// An extension popup open and mirrored into the page; see `crate::popup`.
+    pub popup: Option<crate::popup::Mirror>,
     responses: HashMap<u64, Value>,
     ack_ids: HashSet<u64>,
     events: VecDeque<(String, Value)>,
@@ -1015,6 +1021,9 @@ impl Cdp {
             session_id: String::new(),
             target_id: String::new(),
             extensions_loaded: !extensions.is_empty(),
+            extensions: extensions.to_vec(),
+            scale,
+            popup: None,
             responses: HashMap::new(),
             ack_ids: HashSet::new(),
             events: VecDeque::new(),
@@ -1062,6 +1071,177 @@ impl Cdp {
         Ok(cdp)
     }
 
+    /// Open an extension's popup page in a window of its own, size it as Chrome sizes a
+    /// popup, and mirror it into the filmed page. Returns the overlay's box in the page.
+    pub fn open_popup(&mut self, url: &str) -> Result<(f64, f64, f64, f64), String> {
+        self.close_popup()?;
+        /*
+         * A background tab in the filmed window. Not a window of its own: a popup asks
+         * for "the active tab in the current window" to know which site it is about, and
+         * in a window of its own that is the popup itself. In the background, so the
+         * filmed tab stays the front one and keeps painting (see `reclaim_window`).
+         */
+        let t = self.send_raw(
+            "Target.createTarget",
+            json!({ "url": "about:blank", "background": true }),
+            None,
+        )?;
+        let target_id = t["targetId"].as_str().ok_or("no targetId")?.to_string();
+        let a = self.send_raw(
+            "Target.attachToTarget",
+            json!({ "targetId": target_id, "flatten": true }),
+            None,
+        )?;
+        let sid = a["sessionId"].as_str().ok_or("no sessionId")?.to_string();
+        self.popup = Some(crate::popup::Mirror {
+            target_id,
+            session_id: sid.clone(),
+            w: 25.0,
+            h: 25.0,
+            last: None,
+            shown: 0,
+        });
+        let s = Some(sid.as_str());
+        self.send_raw("Page.enable", json!({}), s)?;
+        self.send_raw(
+            "Emulation.setDeviceMetricsOverride",
+            json!({ "width": 25, "height": 25, "deviceScaleFactor": self.scale, "mobile": false }),
+            s,
+        )?;
+        let nav = self.send_raw("Page.navigate", json!({ "url": url }), s)?;
+        if let Some(err) = nav["errorText"].as_str() {
+            self.close_popup()?;
+            return Err(format!("popup: {url} did not load: {err}"));
+        }
+        self.send("Page.bringToFront", json!({}))?;
+        /*
+         * A popup grows to fit its content, and most popups build that content with a
+         * script after load. Measure until two readings agree, for at most two seconds.
+         */
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let mut last = (0.0, 0.0);
+        loop {
+            let m = self.popup_eval(crate::popup::MEASURE_JS)?;
+            let w = m[0]
+                .as_f64()
+                .unwrap_or(25.0)
+                .clamp(25.0, crate::popup::MAX_W);
+            let h = m[1]
+                .as_f64()
+                .unwrap_or(25.0)
+                .clamp(25.0, crate::popup::MAX_H);
+            let ready = m[2].as_str() == Some("complete");
+            if ready && (w, h) == last && w > 25.0 && h > 25.0 {
+                break;
+            }
+            last = (w, h);
+            if Instant::now() > deadline {
+                break;
+            }
+            self.sleep_real(Duration::from_millis(150))?;
+        }
+        let (w, h) = last;
+        self.send_raw(
+            "Emulation.setDeviceMetricsOverride",
+            json!({ "width": w as u32, "height": h as u32, "deviceScaleFactor": self.scale, "mobile": false }),
+            s,
+        )?;
+        if let Some(p) = self.popup.as_mut() {
+            p.w = w;
+            p.h = h;
+        }
+        self.sleep_real(Duration::from_millis(120))?;
+        self.refresh_popup(true)?
+            .ok_or_else(|| "popup: the overlay did not appear in the page".to_string())
+    }
+
+    /// Repaint the overlay from the popup, when it is due or when `force` says so.
+    /// Returns the overlay's box when it refreshed.
+    pub fn refresh_popup(&mut self, force: bool) -> Result<Option<(f64, f64, f64, f64)>, String> {
+        let Some(p) = self.popup.as_ref() else {
+            return Ok(None);
+        };
+        if !force
+            && p.last
+                .is_some_and(|t| t.elapsed().as_millis() < crate::popup::REFRESH_MS)
+        {
+            return Ok(None);
+        }
+        let (sid, w, h, shown) = (p.session_id.clone(), p.w, p.h, p.shown);
+        let shot = self.send_raw_within(
+            "Page.captureScreenshot",
+            json!({ "format": "png" }),
+            Some(&sid),
+            Duration::from_secs(5),
+        )?;
+        let data = shot["data"].as_str().unwrap_or("");
+        let print = crate::popup::fingerprint(data);
+        let src = (print != shown || force).then(|| format!("data:image/png;base64,{data}"));
+        let r = self.evaluate(&crate::popup::overlay_js(src.as_deref(), w, h))?;
+        if let Some(p) = self.popup.as_mut() {
+            p.last = Some(Instant::now());
+            p.shown = print;
+        }
+        let f = |i: usize| r[i].as_f64().unwrap_or(0.0);
+        Ok(Some((f(0), f(1), f(2), f(3))))
+    }
+
+    /// Close the popup and take its overlay out of the page.
+    pub fn close_popup(&mut self) -> Result<(), String> {
+        if let Some(p) = self.popup.take() {
+            let _ = self.send_raw(
+                "Target.closeTarget",
+                json!({ "targetId": p.target_id }),
+                None,
+            );
+            self.evaluate(crate::popup::OVERLAY_REMOVE_JS)?;
+        }
+        Ok(())
+    }
+
+    /// Evaluate JS in the popup's page.
+    pub fn popup_eval(&mut self, expr: &str) -> Result<Value, String> {
+        let sid = self
+            .popup
+            .as_ref()
+            .ok_or("no popup is open; send {\"op\":\"popup\"} first")?
+            .session_id
+            .clone();
+        let r = self.send_raw(
+            "Runtime.evaluate",
+            json!({ "expression": expr, "returnByValue": true, "awaitPromise": true }),
+            Some(&sid),
+        )?;
+        if let Some(exc) = r.get("exceptionDetails") {
+            return Err(format!("js exception in the popup: {exc}"));
+        }
+        Ok(r["result"]["value"].clone())
+    }
+
+    /// A real mouse event in the popup's page, at a point in its own CSS pixels.
+    pub fn popup_mouse(&mut self, kind: &str, x: f64, y: f64) -> Result<(), String> {
+        let sid = self
+            .popup
+            .as_ref()
+            .ok_or("no popup is open")?
+            .session_id
+            .clone();
+        let mut ev = json!({ "type": kind, "x": x, "y": y, "button": "none" });
+        if kind != "mouseMoved" {
+            ev["button"] = json!("left");
+            ev["clickCount"] = json!(1);
+        }
+        self.send_raw("Input.dispatchMouseEvent", ev, Some(&sid))?;
+        Ok(())
+    }
+
+    /// Wait in wall-clock time while still pumping frames, for work that runs on the
+    /// popup's clock rather than the page's (which `--slowmo` stretches).
+    fn sleep_real(&mut self, d: Duration) -> Result<(), String> {
+        let ms = (d.as_secs_f64() * 1000.0 / self.slowmo).ceil() as u64;
+        self.sleep_pump(ms.max(1))
+    }
+
     /// Close every tab but the one being filmed, and bring that one back to the front.
     ///
     /// Many extensions open a welcome or help page when they are installed, and that
@@ -1083,6 +1263,12 @@ impl Cdp {
             .into_iter()
             .flatten()
             .filter(|t| t["type"] == "page" && t["targetId"] != self.target_id.as_str())
+            .filter(|t| {
+                !self
+                    .popup
+                    .as_ref()
+                    .is_some_and(|p| t["targetId"] == p.target_id.as_str())
+            })
             .filter_map(|t| {
                 Some((
                     t["targetId"].as_str()?.to_string(),
@@ -1441,6 +1627,7 @@ impl Cdp {
              * the frame clock stays the recording clock.
              */
             self.shoot_if_due()?;
+            self.refresh_popup(false)?;
             self.enforce_spool_limit();
             Ok(())
         })

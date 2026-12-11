@@ -1371,6 +1371,47 @@ impl Session {
         }
     }
 
+    /// A `click` or `hover` inside an extension popup. The drawn pointer moves over the
+    /// popup's mirror in the page, the camera frames it like any click, and the real event
+    /// goes to the popup's own page, so whatever it does happens for real.
+    fn popup_pointer(&mut self, op: &Value, click: bool) -> Result<Value, String> {
+        let what = if click { "click" } else { "hover" };
+        let sel = op["selector"]
+            .as_str()
+            .ok_or_else(|| format!("{what} in a popup needs a selector"))?;
+        let rect = self
+            .cdp
+            .refresh_popup(true)?
+            .ok_or_else(|| format!("{what}: no popup is open; send {{\"op\":\"popup\"}} first"))?;
+        let b = self.cdp.popup_eval(&crate::popup::box_js(sel))?;
+        let Some(b) = b.as_array().filter(|a| a.len() == 4) else {
+            return Err(format!("{what}: no visible {sel} in the popup"));
+        };
+        let f = |i: usize| b[i].as_f64().unwrap_or(0.0);
+        let (bx, by, bw, bh) = (f(0), f(1), f(2), f(3));
+        let (cx, cy) = (bx + bw / 2.0, by + bh / 2.0);
+        let (px, py) = (rect.0 + cx, rect.1 + cy);
+        let bbox = (rect.0 + bx, rect.1 + by, bw, bh);
+        let label = format!("popup {sel}");
+        let m = if click {
+            self.cursor_to(px, py, "hand")?;
+            let m = self.mark_in("click", &label, Some(bbox), Some(rect));
+            self.cdp.popup_mouse("mouseMoved", cx, cy)?;
+            self.cdp.popup_mouse("mousePressed", cx, cy)?;
+            self.cdp.popup_mouse("mouseReleased", cx, cy)?;
+            m
+        } else {
+            let ms = duration_ms(op, "ms", 500)?;
+            let m = self.mark_in("hover", &label, Some(bbox), Some(rect));
+            self.mouse_glide(px, py, "hand", ms, smoothstep)?;
+            self.cdp.popup_mouse("mouseMoved", cx, cy)?;
+            m
+        };
+        self.cdp.refresh_popup(true)?;
+        self.cdp.sleep_pump(if click { 250 } else { 150 })?;
+        Ok(m)
+    }
+
     /// Execute one op; returns the mark/result JSON to report to the agent.
     pub fn exec(&mut self, op: &Value) -> Result<Value, String> {
         let kind = op["op"].as_str().ok_or("missing \"op\" field")?.to_string();
@@ -1419,6 +1460,30 @@ impl Session {
                 self.slow_css()?;
                 self.cdp.sleep_pump(350)?;
                 Ok(self.mark("navigate", &url, None))
+            }
+            "click" if op["popup"].as_bool() == Some(true) => self.popup_pointer(op, true),
+            "hover" if op["popup"].as_bool() == Some(true) => self.popup_pointer(op, false),
+            "popup" => {
+                if op["close"].as_bool() == Some(true) {
+                    self.cdp.close_popup()?;
+                    self.cdp.sleep_pump(150)?;
+                    return Ok(self.mark("popup", "closed", None));
+                }
+                let ext = crate::popup::pick(&self.cdp.extensions, op["extension"].as_str())?;
+                let page = ext.popup.clone().ok_or_else(|| {
+                    format!(
+                        "popup: {} has no popup (no action.default_popup in its manifest)",
+                        ext.name
+                    )
+                })?;
+                let url = format!("chrome-extension://{}/{page}", ext.id);
+                let rect = self.cdp.open_popup(&url)?;
+                self.cdp.sleep_pump(duration_ms(op, "ms", 400)?)?;
+                let controls = self.cdp.popup_eval(crate::popup::CONTROLS_JS)?;
+                let mut m = self.mark("popup", &ext.name, Some(rect));
+                m["url"] = json!(url);
+                m["controls"] = controls;
+                Ok(m)
             }
             "click" => {
                 let aim = self.click_target(op)?;
